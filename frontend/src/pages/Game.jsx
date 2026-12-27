@@ -346,12 +346,12 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
   // Oval poker table dimensions (wide stadium shape, centered)
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.56, 380) : isMobile ? Math.min(vw - 90, 320) : Math.min(vw - 260, 620);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.34, 130) : isMobile ? 165 : Math.min(vh * 0.36, 260);
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.54, 370) : isMobile ? Math.min(vw - 90, 320) : Math.min(vw - 260, 620);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.34, 132) : isMobile ? 165 : Math.min(vh * 0.36, 260);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
   const SEAT_OFF_X       = isLandscape ? 42 : isMobile ? 38 : 68;
-  const SEAT_OFF_Y       = isLandscape ? 22 : isMobile ? 30 : 42;
+  const SEAT_OFF_Y       = isLandscape ? 19 : isMobile ? 30 : 42;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (shared between desktop right panel and mobile bottom panel)
@@ -420,7 +420,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 setDragCard(null);
               }}
               onPointerCancel={() => setDragCard(null)}>
-              <Card card={card} size="md"
+              <Card card={card} size={isLandscape ? "xs" : "md"}
                 selected={selected?.id === card.id}
                 disabled={isCardDisabled}
                 isTrump={Boolean(gs.hukumRevealed && gs.hukumSuit && card.suit === gs.hukumSuit)}
@@ -513,10 +513,18 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
           </button>
         </div>
 
-        <div className="topbar-brand">
-          <span className="topbar-crown">👑</span>
-          <span className="game-topbar-title">MINDI</span>
-          <span className="game-topbar-sub">COAT</span>
+        <div className="topbar-center-group">
+          <div className="topbar-wonpiles">
+            <WonPile cards={wonCards.A} teamLabel="TEAM A" teamColor="var(--blue)" variant="a" prefix="A" n={n} />
+          </div>
+          <div className="topbar-brand">
+            <span className="topbar-crown">👑</span>
+            <span className="game-topbar-title">MINDI</span>
+            <span className="game-topbar-sub">COAT</span>
+          </div>
+          <div className="topbar-wonpiles">
+            <WonPile cards={wonCards.B} teamLabel="TEAM B" teamColor="var(--accent)" variant="b" prefix="B" n={n} />
+          </div>
         </div>
 
         <div className="topbar-actions">

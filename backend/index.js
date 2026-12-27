@@ -88,19 +88,24 @@ function broadcastGameState(roomCode) {
   if (!room || !room.game) return;
 
   const turnDeadline = room.turnDeadline || null;
+  const overrideTrick = room.displayTrick || null;
 
   Object.values(room.players).forEach(p => {
     if (p.socketId) {
+      const state = sanitizeForPlayer(room.game, p.id);
       io.to(p.socketId).emit("game_state", {
-        ...sanitizeForPlayer(room.game, p.id),
+        ...state,
+        currentTrick: overrideTrick || state.currentTrick,
         turnDeadline,
       });
     }
   });
 
   Object.values(room.spectators).forEach(s => {
+    const state = sanitizeForSpectator(room.game);
     io.to(s.socketId).emit("game_state", {
-      ...sanitizeForSpectator(room.game),
+      ...state,
+      currentTrick: overrideTrick || state.currentTrick,
       turnDeadline,
     });
   });
@@ -120,7 +125,8 @@ function broadcastLobby(roomCode) {
   });
 }
 
-const TURN_TIMEOUT_MS = 5000;
+const TURN_TIMEOUT_MS = 7000;
+const TRICK_DISPLAY_MS = 1400;
 
 function clearTurnTimer(room) {
   if (!room) return;
@@ -131,6 +137,15 @@ function clearTurnTimer(room) {
   room.turnDeadline = null;
 }
 
+function clearTrickDisplayTimer(room) {
+  if (!room) return;
+  if (room.trickDisplayTimer) {
+    clearTimeout(room.trickDisplayTimer);
+    room.trickDisplayTimer = null;
+  }
+  room.displayTrick = null;
+}
+
 function executeCardPlay(roomCode, playerId, card, playerName) {
   const room = getRoom(roomCode);
   if (!room || !room.game || room.phase !== "playing") return { error: "No active game" };
@@ -139,6 +154,7 @@ function executeCardPlay(roomCode, playerId, card, playerName) {
   if (!result || result.error) return result;
 
   clearTurnTimer(room);
+  clearTrickDisplayTimer(room);
 
   const playerNames = Object.fromEntries(
     Object.values(room.players).map(p => [p.id, p.name])
@@ -152,12 +168,19 @@ function executeCardPlay(roomCode, playerId, card, playerName) {
   if (room.game.phase === "game_over") {
     room.phase = "game_over";
     clearTurnTimer(room);
-    io.to(roomCode).emit("game_over", {
-      winner: room.game.winner,
-      tens: room.game.tens,
-      tricks: room.game.tricks,
-    });
+    if (room.game.lastEvent?.type === "trick_complete" && room.game.lastEvent.trick?.length) {
+      room.displayTrick = room.game.lastEvent.trick;
+    }
     broadcastGameState(roomCode);
+    setTimeout(() => {
+      const fresh = getRoom(roomCode);
+      if (fresh) clearTrickDisplayTimer(fresh);
+      io.to(roomCode).emit("game_over", {
+        winner: room.game.winner,
+        tens: room.game.tens,
+        tricks: room.game.tricks,
+      });
+    }, TRICK_DISPLAY_MS);
     return result;
   }
 
@@ -168,6 +191,20 @@ function executeCardPlay(roomCode, playerId, card, playerName) {
       playerName: room.players[hukumTrigger.nextPlayerId]?.name || "",
       playerNames,
     });
+  }
+
+  // Keep all cards of a completed trick visible on the table briefly before clearing
+  if (room.game.lastEvent?.type === "trick_complete" && room.game.lastEvent.trick?.length) {
+    room.displayTrick = room.game.lastEvent.trick;
+    broadcastGameState(roomCode);
+    room.trickDisplayTimer = setTimeout(() => {
+      const fresh = getRoom(roomCode);
+      if (!fresh || !fresh.game || fresh.phase !== "playing") return;
+      clearTrickDisplayTimer(fresh);
+      scheduleTurnTimer(roomCode);
+      broadcastGameState(roomCode);
+    }, TRICK_DISPLAY_MS);
+    return result;
   }
 
   scheduleTurnTimer(roomCode);
@@ -757,6 +794,7 @@ function startGameForRoom(roomCode) {
     const room = getRoom(roomCode);
     if (!room?.game) return socket.emit("error", "No active game");
     if (room.phase === "paused") return socket.emit("error", "Game is paused");
+    if (room.displayTrick) return;
 
     const player = Object.values(room.players).find(p => p.socketId === socket.id);
     if (!player) return socket.emit("error", "Player not found");

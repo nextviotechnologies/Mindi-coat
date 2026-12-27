@@ -1376,6 +1376,19 @@ select {
   flex-shrink: 0;
 }
 
+.topbar-center-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+.topbar-wonpiles {
+  display: none;
+  width: 170px;
+  flex-shrink: 1;
+}
 .topbar-brand {
   display: flex;
   flex-direction: column;
@@ -3005,30 +3018,27 @@ select {
   }
 
   .wonpiles-row {
-    flex-direction: row;
-    width: 100%;
-    max-width: 480px;
-    gap: 8px;
+    display: none;
   }
-
-  .wonpile {
-    padding: 4px 8px;
+  .topbar-wonpiles {
+    display: block;
+    width: 150px;
   }
-
-  .wonpile-header {
-    margin-bottom: 3px;
-    font-size: 10px;
+  .topbar-wonpiles .wonpile {
+    padding: 3px 6px;
   }
-
-  .wonpile-trick-slot {
-    width: 16px;
-    height: 22px;
+  .topbar-wonpiles .wonpile-header {
+    margin-bottom: 2px;
+    font-size: 9px;
   }
-
-  .wonpile-trick-back,
-  .wonpile-trick-ten {
-    width: 16px;
-    height: 22px;
+  .topbar-wonpiles .wonpile-score {
+    font-size: 9px;
+  }
+  .topbar-wonpiles .wonpile-trick-slot,
+  .topbar-wonpiles .wonpile-trick-back,
+  .topbar-wonpiles .wonpile-trick-ten {
+    width: 14px;
+    height: 19px;
   }
 
   .table-scene {
@@ -3078,24 +3088,50 @@ select {
     display: flex;
     width: 100%;
     max-width: 720px;
-    padding: 5px 12px 6px;
-    gap: 3px;
+    padding: 4px 10px 5px;
+    gap: 2px;
+    flex-shrink: 0;
   }
 
   .mobile-hand-bar {
     display: none;
   }
 
+  .hand-header-row {
+    gap: 6px;
+  }
+
+  .hand-title {
+    font-size: 10px;
+  }
+
+  .sort-btn {
+    padding: 2px 7px;
+    font-size: 10px;
+  }
+
   .hand-cards-row {
-    padding: 10px 6px 2px;
+    padding: 8px 6px 2px;
+    justify-content: center;
+    overflow: visible;
+  }
+
+  .hand-card-slide-wrap {
+    margin-left: -6px;
   }
 
   .hand-action-row {
-    min-height: 26px;
+    min-height: 22px;
+  }
+
+  .wait-turn,
+  .wait-turn-pill {
+    font-size: 11px;
+    padding: 2px 10px;
   }
 
   .play-btn {
-    padding: 5px 18px;
+    padding: 4px 16px;
     font-size: 12px;
   }
 
