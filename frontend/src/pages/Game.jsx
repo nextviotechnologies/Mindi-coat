@@ -493,13 +493,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobile         = vw <= 680;
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
-  // Larger oval poker table with seats positioned right on the wooden rim
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.72, 540) : isMobile ? Math.min(vw - 64, 350) : Math.min(vw - 140, 760);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.48, 188) : isMobile ? 175 : Math.min(vh * 0.48, 330);
+  // Full, wide oval poker table with seats sitting directly on the wooden rim
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.80, 620) : isMobile ? Math.min(vw - 48, 360) : Math.min(vw * 0.78, 860);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.56, 215) : isMobile ? 185 : Math.min(vh * 0.54, 380);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
-  const SEAT_OFF_X       = isLandscape ? 6 : isMobile ? 6 : 8;
-  const SEAT_OFF_Y       = isLandscape ? 4 : isMobile ? 6 : 6;
+  const SEAT_OFF_X       = 0;
+  const SEAT_OFF_Y       = 0;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click or slide-up = play, no Play button)

@@ -3,10 +3,10 @@ const RED = ["♥", "♦"];
 export default function Card({ card, onClick, selected, disabled, isTrump = false, size = "md", faceDown }) {
   const isRed = RED.includes(card?.suit);
   const sizes = {
-    xs: { width: 46, height: 66, rankSize: 13, miniSuitSize: 10, suitSize: 20 },
-    sm: { width: 44, height: 62, rankSize: 12, miniSuitSize: 10, suitSize: 18 },
-    md: { width: 58, height: 84, rankSize: 15, miniSuitSize: 12, suitSize: 24 },
-    lg: { width: 68, height: 98, rankSize: 17, miniSuitSize: 13, suitSize: 28 },
+    xs: { width: 50, height: 72, rankSize: 14, miniSuitSize: 11, suitSize: 22 },
+    sm: { width: 46, height: 64, rankSize: 12, miniSuitSize: 10, suitSize: 18 },
+    md: { width: 62, height: 88, rankSize: 16, miniSuitSize: 12, suitSize: 26 },
+    lg: { width: 70, height: 100, rankSize: 18, miniSuitSize: 14, suitSize: 28 },
   };
   const sz = sizes[size] || sizes.md;
 

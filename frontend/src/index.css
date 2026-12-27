@@ -1671,7 +1671,7 @@ select {
 
 .oval-scene {
   position: absolute;
-  top: 39%;
+  top: 38%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 10;
@@ -2301,7 +2301,7 @@ select {
 
 .bottom-hand-dock {
   position: absolute;
-  bottom: max(6px, env(safe-area-inset-bottom));
+  bottom: max(10px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
@@ -3326,7 +3326,7 @@ select {
 
   .table-scene {
     position: absolute;
-    top: 39%;
+    top: 38%;
     left: 50%;
     transform: translate(-50%, -50%);
   }
@@ -3350,9 +3350,9 @@ select {
   }
 
   .pseat-avatar {
-    width: 40px;
-    height: 40px;
-    font-size: 11px;
+    width: 44px;
+    height: 44px;
+    font-size: 12px;
   }
 
   .pseat-name {
