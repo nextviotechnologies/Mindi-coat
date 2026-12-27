@@ -144,7 +144,7 @@ function broadcastLobby(roomCode) {
   });
 }
 
-const TURN_TIMEOUT_MS = 7000;
+const TURN_TIMEOUT_MS = 10000;
 const TRICK_DISPLAY_MS = 1400;
 const TRICK_TEN_DISPLAY_MS = 2200;
 const DEAL_ANIMATION_MS = 4000;

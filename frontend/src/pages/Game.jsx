@@ -98,7 +98,7 @@ function getInitials(name) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-const TURN_DURATION_MS = 7000;
+const TURN_DURATION_MS = 10000;
 
 function PlayerSeat({ name, angle, isMe, isCurrentTurn, turnSecondsLeft, turnDeadline, cardCount, isHukumHolder, hukumRevealed, tableRx, tableRy, seatOffX, seatOffY, isSpectator, isBot }) {
   const RAD  = Math.PI / 180;
@@ -493,13 +493,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobile         = vw <= 680;
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
-  // Larger oval poker table (wider on both sides + taller, keeping bottom cards clear)
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.74, 560) : isMobile ? Math.min(vw - 64, 350) : Math.min(vw - 140, 780);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.50, 195) : isMobile ? 175 : Math.min(vh * 0.50, 340);
+  // Larger oval poker table with seats positioned right on the wooden rim
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.72, 540) : isMobile ? Math.min(vw - 64, 350) : Math.min(vw - 140, 760);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.48, 188) : isMobile ? 175 : Math.min(vh * 0.48, 330);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
-  const SEAT_OFF_X       = isLandscape ? 40 : isMobile ? 34 : 62;
-  const SEAT_OFF_Y       = isLandscape ? 16 : isMobile ? 26 : 32;
+  const SEAT_OFF_X       = isLandscape ? 6 : isMobile ? 6 : 8;
+  const SEAT_OFF_Y       = isLandscape ? 4 : isMobile ? 6 : 6;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click or slide-up = play, no Play button)
@@ -647,11 +647,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         </button>
       </div>
 
-      {/* ── TEAM SCORE & WON 10s CHIPS (top-left & top-right corners) ── */}
-      <div className="corner-team corner-team-left">
+      {/* ── TEAM SCORE & WON 10s CHIPS (bottom-right corner) ── */}
+      <div className="bottom-teams-corner">
         <WonPile cards={wonCards.A} teamLabel={teamNameA} teamColor="var(--blue)" variant="a" prefix="A" n={n} />
-      </div>
-      <div className="corner-team corner-team-right">
         <WonPile cards={wonCards.B} teamLabel={teamNameB} teamColor="var(--accent)" variant="b" prefix="B" n={n} />
       </div>
 
@@ -732,9 +730,6 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                       <span className="medallion-text">
                         {paused ? "Paused" : isMyTurn ? "Your turn!" : currentTurnName}
                       </span>
-                      {!paused && turnSecondsLeft !== null && (
-                        <span className="medallion-timer">{turnSecondsLeft}s</span>
-                      )}
                     </div>
                   )
                   : <div className="trick-cards-radial">
