@@ -103,12 +103,13 @@ function getInitials(name) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder, hukumRevealed, tableR, seatOffset, isSpectator, isBot }) {
+function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder, hukumRevealed, tableRx, tableRy, seatOffX, seatOffY, isSpectator, isBot }) {
   const RAD  = Math.PI / 180;
-  const seatR = tableR + seatOffset;
-  // +90° puts angle 0 ("You") at the BOTTOM of the table, partner at TOP, opponents LEFT & RIGHT
-  const x = Math.cos((angle + 90) * RAD) * seatR;
-  const y = Math.sin((angle + 90) * RAD) * seatR;
+  const rx = tableRx + seatOffX;
+  const ry = tableRy + seatOffY;
+  // +90° puts angle 0 ("You") at the BOTTOM of the oval table, partner at TOP, opponents LEFT & RIGHT
+  const x = Math.cos((angle + 90) * RAD) * rx;
+  const y = Math.sin((angle + 90) * RAD) * ry;
 
   return (
     <div className={`pseat${isMe?" pseat-me":""}${isCurrentTurn?" pseat-active":""}`}
@@ -175,6 +176,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [vw, setVw]                         = useState(() => typeof window !== "undefined" ? window.innerWidth : 1024);
   const [vh, setVh]                         = useState(() => typeof window !== "undefined" ? window.innerHeight : 768);
   const [rotateToast, setRotateToast]       = useState(null);
+  const [dragCard, setDragCard]             = useState(null); // { id, startX, startY, deltaY }
   const chatRef      = useRef();
   const countdownRef = useRef();
 
@@ -268,10 +270,15 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
     if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
   }, [chatMessages]);
 
+  const playSpecificCard = (card) => {
+    if (!card) return;
+    socket.emit("play_card", { roomCode: session.roomCode, card });
+    setSelected(null);
+  };
+
   const playCard = () => {
     if (!selected) return;
-    socket.emit("play_card", { roomCode: session.roomCode, card: selected });
-    setSelected(null);
+    playSpecificCard(selected);
   };
 
   const openChat = () => { setChatOpen(true); setUnread(false); };
@@ -307,13 +314,19 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const n               = gs.n || 4;
   const wonCards        = gs.wonCards || { A:[], B:[] };
 
-  const myIdx       = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
-  const isLandscape = vh <= 520 && vw > vh;
-  const isSmall     = vw <= 400;
-  const isMobile    = vw <= 680;
-  const TABLE_R     = isLandscape ? 64 : isSmall ? 68 : isMobile ? 80 : 112;
-  const SEAT_OFF    = isLandscape ? 32 : isSmall ? 40 : isMobile ? 46 : 60;
-  const angleFor    = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
+  const myIdx            = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
+  const isLandscape      = vh <= 520 && vw > vh;
+  const isSmall          = vw <= 400;
+  const isMobile         = vw <= 680;
+  const isMobilePortrait = isMobile && vh > vw;
+  // Oval poker table dimensions (wide stadium shape)
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.56, 390) : isMobile ? Math.min(vw - 90, 320) : Math.min(vw - 260, 620);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.44, 175) : isMobile ? 165 : Math.min(vh * 0.36, 260);
+  const TABLE_RX         = TABLE_W / 2;
+  const TABLE_RY         = TABLE_H / 2;
+  const SEAT_OFF_X       = isLandscape ? 46 : isMobile ? 38 : 68;
+  const SEAT_OFF_Y       = isLandscape ? 26 : isMobile ? 30 : 42;
+  const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (shared between desktop right panel and mobile bottom panel)
   const SORT_MODES = [
@@ -341,12 +354,54 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         </div>
       </div>
       <div className="hand-cards-row">
-        {sortedHand.map(card => (
-          <Card key={card.id} card={card} size="md"
-            selected={selected?.id === card.id}
-            disabled={!isMyTurn || !legal.find(c => c.id === card.id)}
-            onClick={() => setSelected(selected?.id === card.id ? null : card)} />
-        ))}
+        {sortedHand.map((card, idx) => {
+          const isCardDisabled = !isMyTurn || !legal.find(c => c.id === card.id);
+          const isDragging = dragCard?.id === card.id;
+          const dy = isDragging ? dragCard.deltaY : 0;
+          const readyToPlay = isDragging && dy <= -42;
+          const mid = (sortedHand.length - 1) / 2;
+          const fanAngle = sortedHand.length > 1 ? (idx - mid) * Math.min(1.6, 14 / sortedHand.length) : 0;
+          const fanLift = Math.abs(idx - mid) * 1.2;
+
+          return (
+            <div key={card.id}
+              className={`hand-card-slide-wrap${readyToPlay ? " slide-ready" : ""}`}
+              style={{
+                transform: dy < 0
+                  ? `translateY(${dy}px) scale(${readyToPlay ? 1.06 : 1.02})`
+                  : `translateY(${fanLift}px) rotate(${fanAngle}deg)`,
+                transition: isDragging ? "none" : "transform 0.18s ease",
+              }}
+              onPointerDown={e => {
+                if (isCardDisabled) return;
+                setDragCard({ id: card.id, startX: e.clientX, startY: e.clientY, deltaY: 0 });
+              }}
+              onPointerMove={e => {
+                if (!dragCard || dragCard.id !== card.id) return;
+                const dx = e.clientX - dragCard.startX;
+                const nextDy = e.clientY - dragCard.startY;
+                if (nextDy < -6 && Math.abs(nextDy) > Math.abs(dx)) {
+                  setDragCard(prev => prev && prev.id === card.id
+                    ? { ...prev, deltaY: Math.max(-75, nextDy) }
+                    : prev);
+                }
+              }}
+              onPointerUp={() => {
+                if (!dragCard || dragCard.id !== card.id) return;
+                if (dragCard.deltaY <= -42 && !isCardDisabled) {
+                  playSpecificCard(card);
+                }
+                setDragCard(null);
+              }}
+              onPointerCancel={() => setDragCard(null)}>
+              <Card card={card} size="md"
+                selected={selected?.id === card.id}
+                disabled={isCardDisabled}
+                isTrump={Boolean(gs.hukumRevealed && gs.hukumSuit && card.suit === gs.hukumSuit)}
+                onClick={() => setSelected(selected?.id === card.id ? null : card)} />
+            </div>
+          );
+        })}
       </div>
       <div className="hand-action-row">
         {isMyTurn && selected ? (
@@ -355,7 +410,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
           </button>
         ) : isMyTurn ? (
           <div className="wait-turn" style={{ color: "var(--accent)" }}>
-            Select a card to play
+            Tap or slide a card up to play
           </div>
         ) : (
           <div className="wait-turn-pill">
@@ -466,13 +521,18 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
             <WonPile cards={wonCards.B} teamLabel="TEAM B" teamColor="var(--accent)" variant="b" prefix="B" n={n} />
           </div>
 
-          {/* Round table scene */}
-          <div className="table-scene">
-            {/* Felt circle */}
-            <div className="felt-circle"
-              style={{ width:TABLE_R*2+16, height:TABLE_R*2+16,
+          {/* Event / Win announcement outside the table */}
+          {event && <div className="game-event-pill">{formatEvent(event)}</div>}
+
+          {/* Oval Poker Table Scene */}
+          <div className="table-scene oval-scene" style={{ width: TABLE_W + SEAT_OFF_X * 2, height: TABLE_H + SEAT_OFF_Y * 2 }}>
+            {/* Felt oval */}
+            <div className="felt-circle felt-oval"
+              style={{ width: TABLE_W, height: TABLE_H,
                 position:"absolute", top:"50%", left:"50%",
-                transform:"translate(-50%,-50%)", borderRadius:"50%" }}>
+                transform:"translate(-50%,-50%)", borderRadius:"999px" }}>
+              {/* Inner ornate gold border */}
+              <div className="felt-inner-trim" aria-hidden="true" />
               {/* Decorative Mandala Watermark */}
               <div className="felt-mandala" aria-hidden="true">
                 <svg viewBox="0 0 200 200" fill="none" stroke="#f0c96b" strokeWidth="1.1">
@@ -498,47 +558,50 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
               )}
               <div className="trick-center">
                 {(gs.currentTrick||[]).length === 0
-                  ? <span className="trick-empty-label">—</span>
+                  ? (
+                    <div className={`center-turn-medallion${isMyTurn ? " my-turn" : ""}`}>
+                      <span className="medallion-crown">👑</span>
+                      <span className="medallion-text">
+                        {paused ? "Paused" : isMyTurn ? "Your turn!" : currentTurnName}
+                      </span>
+                    </div>
+                  )
                   : <div className="trick-cards-radial">
                       {(gs.currentTrick||[]).map((t, i) => {
                         const seqIdx = sequence.indexOf(t.playerId);
                         const angle  = seqIdx >= 0 ? angleFor(seqIdx) : i * (360 / Math.max(n, 1));
                         const RAD    = Math.PI / 180;
-                        const cardR  = TABLE_R * 0.43;
-                        const cx     = Math.cos((angle + 90) * RAD) * cardR;
-                        const cy     = Math.sin((angle + 90) * RAD) * cardR;
+                        const cardRx = TABLE_RX * 0.44;
+                        const cardRy = TABLE_RY * 0.42;
+                        const cx     = Math.cos((angle + 90) * RAD) * cardRx;
+                        const cy     = Math.sin((angle + 90) * RAD) * cardRy;
                         return (
                           <div key={t.playerId || i} className="trick-card-slot"
                             style={{
                               transform: `translate(calc(-50% + ${cx}px), calc(-50% + ${cy}px)) rotate(${angle}deg)`,
                               zIndex: i + 2,
                             }}>
-                            <Card card={t.card} size="sm" disabled />
+                            <Card card={t.card} size="sm" disabled
+                              isTrump={Boolean(gs.hukumRevealed && gs.hukumSuit && t.card?.suit === gs.hukumSuit)} />
                           </div>
                         );
                       })}
                     </div>
                 }
-                <div className="trick-status-box">
-                  {event && <div className="table-event-text">{formatEvent(event)}</div>}
-                  <div className="table-turn-text">
-                    {paused ? "⏸ Paused"
-                      : isMyTurn
-                        ? <span style={{color:"var(--accent)",fontWeight:700}}>Your turn!</span>
-                        : <span>{currentTurnName}</span>}
-                  </div>
-                </div>
               </div>
             </div>
 
-            {/* Players around the table */}
+            {/* Players around the oval table */}
             {sequence.map((pid, seqIdx) => (
               <PlayerSeat key={pid}
                 name={playerNames?.[pid]||"?"} angle={angleFor(seqIdx)}
                 isMe={pid===session.playerId} isCurrentTurn={gs.currentTurn===pid}
                 cardCount={pid===session.playerId ? myHand.length : (gs.handSizes?.[pid]??0)}
                 isHukumHolder={pid===session.playerId && gs.isHukumHolder}
-                hukumRevealed={gs.hukumRevealed} tableR={TABLE_R} seatOffset={SEAT_OFF} isSpectator={isSpectator}
+                hukumRevealed={gs.hukumRevealed}
+                tableRx={TABLE_RX} tableRy={TABLE_RY}
+                seatOffX={SEAT_OFF_X} seatOffY={SEAT_OFF_Y}
+                isSpectator={isSpectator}
                 isBot={bots[pid]} />
             ))}
           </div>
@@ -594,6 +657,22 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         onClick={openChat} aria-label="Chat">
         💬{unread && <span className="fab-dot" />}
       </button>
+
+      {/* ── MOBILE PORTRAIT ROTATION WARNING ── */}
+      {isMobilePortrait && (
+        <div className="rotate-required-overlay">
+          <div className="rotate-required-card">
+            <div className="rotate-required-icon">📱 ↻</div>
+            <div className="rotate-required-title">Rotate Your Phone</div>
+            <p className="rotate-required-sub">
+              Please rotate your mobile device to <strong>Landscape</strong> mode to play Mindi Coat.
+            </p>
+            <button className="rotate-required-btn" onClick={handleToggleRotate}>
+              ↻ Rotate to Landscape
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── MOBILE CHAT DRAWER ── */}
       {chatOpen && (

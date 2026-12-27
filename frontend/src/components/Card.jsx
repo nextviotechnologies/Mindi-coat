@@ -1,6 +1,6 @@
 const RED = ["♥","♦"];
 
-export default function Card({ card, onClick, selected, disabled, size="md", faceDown }) {
+export default function Card({ card, onClick, selected, disabled, isTrump=false, size="md", faceDown }) {
   const isRed = RED.includes(card?.suit);
   const sizes = {
     sm: { width:44, height:62, rankSize:11, suitSize:16 },
@@ -18,15 +18,32 @@ export default function Card({ card, onClick, selected, disabled, size="md", fac
     </div>
   );
 
+  const bg = selected
+    ? "#fffbeb"
+    : isTrump
+      ? "linear-gradient(155deg, #fff5f5 0%, #fecdd3 100%)"
+      : "#ffffff";
+
+  const border = selected
+    ? "2px solid #e8c97a"
+    : isTrump
+      ? "1.5px solid rgba(239, 68, 68, 0.72)"
+      : "1.5px solid #ddd";
+
+  const shadow = selected
+    ? "0 0 0 3px rgba(232,201,122,0.35), 0 6px 20px rgba(0,0,0,0.4)"
+    : isTrump
+      ? "0 0 12px rgba(239, 68, 68, 0.38), inset 0 0 10px rgba(220, 38, 38, 0.14), 0 2px 8px rgba(0,0,0,0.35)"
+      : "0 2px 8px rgba(0,0,0,0.35)";
+
   return (
     <button onClick={onClick} disabled={disabled} style={{
       width:sz.width, height:sz.height, borderRadius:8, flexShrink:0,
-      background: selected ? "#fffbeb" : "#ffffff",
-      border: selected ? "2px solid #e8c97a" : "1.5px solid #ddd",
+      background: bg,
+      border: border,
       display:"flex", flexDirection:"column", alignItems:"center",
       justifyContent:"space-between", padding:"5px",
-      boxShadow: selected ? "0 0 0 3px rgba(232,201,122,0.3), 0 6px 20px rgba(0,0,0,0.4)"
-                          : "0 2px 8px rgba(0,0,0,0.35)",
+      boxShadow: shadow,
       transform: selected ? "translateY(-12px)" : disabled ? "none" : "translateY(0)",
       opacity: disabled ? 0.3 : 1,
       cursor: disabled ? "not-allowed" : "pointer",
