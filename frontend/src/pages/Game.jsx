@@ -573,15 +573,6 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                   ))}
                 </svg>
               </div>
-              {/* Hukum badge on the felt — only shown after reveal */}
-              {gs.hukumRevealed && gs.hukumSuit && (
-                <div className="felt-hukum-badge">
-                  <span className="felt-hukum-label">HUKUM</span>
-                  <span className="felt-hukum-suit" style={{ color: RED_SUITS.includes(gs.hukumSuit) ? "#c0392b" : "#111" }}>
-                    {gs.hukumSuit}
-                  </span>
-                </div>
-              )}
               <div className="trick-center">
                 {(gs.currentTrick||[]).length === 0
                   ? (
