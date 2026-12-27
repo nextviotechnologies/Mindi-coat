@@ -1,3 +1,5 @@
+import cardBackImg from "../assets/card-back.jpg";
+
 const RED = ["♥", "♦"];
 
 export default function Card({ card, onClick, selected, disabled, isTrump = false, size = "md", faceDown }) {
@@ -13,12 +15,13 @@ export default function Card({ card, onClick, selected, disabled, isTrump = fals
   if (faceDown) return (
     <div style={{
       width: sz.width, height: sz.height, borderRadius: 8, flexShrink: 0,
-      background: "linear-gradient(135deg,#1e3a5f,#0f2040)",
-      border: "1.5px solid #2a4a7f", display: "flex", alignItems: "center",
-      justifyContent: "center", fontSize: sz.suitSize, opacity: 0.9,
-    }}>
-      🂠
-    </div>
+      backgroundImage: `url(${cardBackImg})`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+      border: "1.5px solid #262626",
+      boxShadow: "0 3px 10px rgba(0,0,0,0.5)",
+      overflow: "hidden",
+    }} />
   );
 
   const bg = selected

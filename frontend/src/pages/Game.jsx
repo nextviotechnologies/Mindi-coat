@@ -552,6 +552,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
               <Card card={card} size={isLandscape ? "xs" : "md"}
                 selected={selected?.id === card.id}
                 disabled={isCardDisabled}
+                faceDown={Boolean(dealStage)}
                 isTrump={Boolean(gs.hukumRevealed && gs.hukumSuit && card.suit === gs.hukumSuit)}
                 onClick={() => {
                   if (selected?.id === card.id) playSpecificCard(card);
