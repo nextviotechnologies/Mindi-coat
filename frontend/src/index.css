@@ -1671,7 +1671,7 @@ select {
 
 .oval-scene {
   position: absolute;
-  top: 42%;
+  top: 39%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 10;
@@ -2335,27 +2335,20 @@ select {
   display: flex;
   flex-wrap: nowrap;
   gap: 0;
-  justify-content: safe center;
-  overflow-x: auto;
+  justify-content: center;
+  overflow: visible;
   max-width: 100%;
-  padding: 12px 12px 4px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
-}
-.hand-cards-row::-webkit-scrollbar {
-  display: none;
+  padding: 12px 6px 4px;
 }
 
 .hand-card-slide-wrap {
   flex-shrink: 0;
-  touch-action: pan-x;
   border-radius: 10px;
   margin-left: 3px;
 }
 
 .hand-card-slide-wrap.dense {
-  margin-left: -3px;
+  margin-left: -6px;
 }
 
 .hand-card-slide-wrap:first-child {
@@ -3330,7 +3323,7 @@ select {
 
   .table-scene {
     position: absolute;
-    top: 42%;
+    top: 36%;
     left: 50%;
     transform: translate(-50%, -50%);
   }
@@ -3381,20 +3374,22 @@ select {
   }
 
   .bottom-hand-dock {
-    max-width: calc(100vw - 215px);
-    padding-bottom: 2px;
+    max-width: calc(100vw - 190px);
+    bottom: max(4px, env(safe-area-inset-bottom));
+    padding-bottom: 0;
   }
 
   .hand-cards-row {
-    padding: 10px 8px 2px;
+    padding: 10px 2px 2px;
+    overflow: visible;
   }
 
   .hand-card-slide-wrap {
-    margin-left: 2px;
+    margin-left: 1px;
   }
 
   .hand-card-slide-wrap.dense {
-    margin-left: -3px;
+    margin-left: -10px;
   }
 
   .play-btn {

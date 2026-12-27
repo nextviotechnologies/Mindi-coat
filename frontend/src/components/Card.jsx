@@ -5,7 +5,8 @@ const RED = ["♥", "♦"];
 export default function Card({ card, onClick, selected, disabled, isTrump = false, size = "md", faceDown }) {
   const isRed = RED.includes(card?.suit);
   const sizes = {
-    xs: { width: 50, height: 72, rankSize: 14, miniSuitSize: 11, suitSize: 22 },
+    xxs: { width: 42, height: 60, rankSize: 12, miniSuitSize: 10, suitSize: 18 },
+    xs: { width: 48, height: 68, rankSize: 14, miniSuitSize: 11, suitSize: 21 },
     sm: { width: 46, height: 64, rankSize: 12, miniSuitSize: 10, suitSize: 18 },
     table: { width: 54, height: 74, rankSize: 14, miniSuitSize: 11, suitSize: 21 },
     md: { width: 62, height: 88, rankSize: 16, miniSuitSize: 12, suitSize: 26 },

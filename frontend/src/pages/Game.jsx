@@ -25,16 +25,13 @@ function RemoteAudio({ stream, muted }) {
   return <audio ref={ref} autoPlay playsInline muted={muted} style={{ display: "none" }} />;
 }
 
-// ── GAME LOGIC (UNTOUCHED) ────────────────────────────────────
-function getLegalCards(hand, currentTrick, hukumRevealed, hukumSuit, hukumJustRevealed=false) {
+// ── GAME LOGIC ────────────────────────────────────────────────
+function getLegalCards(hand, currentTrick) {
   if (!currentTrick || currentTrick.length === 0) return hand;
   const ledSuit = currentTrick[0].card.suit;
   const hasSuit = hand.some(c => c.suit === ledSuit);
   if (hasSuit) return hand.filter(c => c.suit === ledSuit);
-  if ((hukumJustRevealed || !hukumRevealed) && hukumSuit) {
-    const hasHukum = hand.some(c => c.suit === hukumSuit);
-    if (hasHukum) return hand.filter(c => c.suit === hukumSuit);
-  }
+  // Player lacks led suit — can play any card of their choice (and set Trump if not yet set)
   return hand;
 }
 
@@ -199,7 +196,6 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [vh, setVh]                         = useState(() => typeof window !== "undefined" ? window.innerHeight : 768);
   const [isCoarse, setIsCoarse]             = useState(() => typeof window !== "undefined" ? Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) : false);
   const [rotateToast, setRotateToast]       = useState(null);
-  const [dragCard, setDragCard]             = useState(null); // { id, startX, startY, deltaY }
   const [turnSecondsLeft, setTurnSecondsLeft] = useState(null);
   const [dealStage, setDealStage]             = useState(null); // "shuffle" | "deal5" | "deal4a" | "deal4b" | null
   const [tenPreview, setTenPreview]           = useState(null); // { cards, winTeam, winnerName, isMyWin }
@@ -486,7 +482,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                         : dealStage === "deal4a"  ? 9
                         : sortedFullHand.length;
   const sortedHand      = sortedFullHand.slice(0, visibleLimit);
-  const legal           = isMyTurn ? getLegalCards(myHand, gs.currentTrick, gs.hukumRevealed, gs.hukumSuit, gs.hukumJustRevealed) : [];
+  const legal           = isMyTurn ? getLegalCards(myHand, gs.currentTrick) : [];
   const getPlayerName   = pid => namesMap?.[pid] || (pid === session.playerId ? session.name : "Player");
   const currentTurnName = getPlayerName(gs.currentTurn);
   const sequence        = gs.sequence || [];
@@ -501,55 +497,27 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobile         = vw <= 680;
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
-  // Full, wide oval poker table extending closer to hand cards without touching them
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.80, 620) : isMobile ? Math.min(vw - 48, 360) : Math.min(vw * 0.78, 860);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.60, 228) : isMobile ? 195 : Math.min(vh * 0.58, 405);
+  // Wide oval poker table with reduced height on mobile so all bottom cards stay completely visible
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.78, 600) : isMobile ? Math.min(vw - 48, 360) : Math.min(vw * 0.78, 860);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.45, 168) : isMobile ? 185 : Math.min(vh * 0.52, 365);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
   const SEAT_OFF_X       = 0;
   const SEAT_OFF_Y       = 0;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
-  // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click or slide-up = play, no Play button)
+  // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click = play, no slide/scroll)
+  const handCardSize = isLandscape ? (sortedHand.length > 9 ? "xxs" : "xs") : "md";
   const handUI = !isSpectator && (
     <div className="hand-dock-inner">
       <div className="hand-cards-row">
         {sortedHand.map((card) => {
           const isCardDisabled = !isMyTurn || !legal.find(c => c.id === card.id);
-          const isDragging = dragCard?.id === card.id;
-          const dy = isDragging ? dragCard.deltaY : 0;
-          const readyToPlay = isDragging && dy <= -40;
 
           return (
             <div key={card.id}
-              className={`hand-card-slide-wrap${readyToPlay ? " slide-ready" : ""}${sortedHand.length > 8 ? " dense" : ""}`}
-              style={{
-                transform: dy < 0 ? `translateY(${dy}px) scale(${readyToPlay ? 1.06 : 1.02})` : undefined,
-                transition: isDragging ? "none" : "transform 0.16s ease",
-              }}
-              onPointerDown={e => {
-                if (isCardDisabled) return;
-                setDragCard({ id: card.id, startX: e.clientX, startY: e.clientY, deltaY: 0 });
-              }}
-              onPointerMove={e => {
-                if (!dragCard || dragCard.id !== card.id) return;
-                const dx = e.clientX - dragCard.startX;
-                const nextDy = e.clientY - dragCard.startY;
-                if (nextDy < -6 && Math.abs(nextDy) > Math.abs(dx)) {
-                  setDragCard(prev => prev && prev.id === card.id
-                    ? { ...prev, deltaY: Math.max(-70, nextDy) }
-                    : prev);
-                }
-              }}
-              onPointerUp={() => {
-                if (!dragCard || dragCard.id !== card.id) return;
-                if (dragCard.deltaY <= -40 && !isCardDisabled) {
-                  playSpecificCard(card);
-                }
-                setDragCard(null);
-              }}
-              onPointerCancel={() => setDragCard(null)}>
-              <Card card={card} size={isLandscape ? "xs" : "md"}
+              className={`hand-card-slide-wrap${sortedHand.length > 8 ? " dense" : ""}`}>
+              <Card card={card} size={handCardSize}
                 selected={selected?.id === card.id}
                 disabled={isCardDisabled}
                 faceDown={Boolean(dealStage)}

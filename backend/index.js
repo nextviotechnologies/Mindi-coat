@@ -207,11 +207,11 @@ function executeCardPlay(roomCode, playerId, card, playerName) {
     return result;
   }
 
-  const hukumTrigger = checkHukumTrigger(room.game);
+  const hukumTrigger = result.hukumTriggered || checkHukumTrigger(room.game);
   if (hukumTrigger) {
     io.to(roomCode).emit("hukum_triggered", {
       ...hukumTrigger,
-      playerName: room.players[hukumTrigger.nextPlayerId]?.name || "",
+      playerName: hukumTrigger.playerName || room.players[hukumTrigger.nextPlayerId]?.name || "",
       playerNames,
     });
   }

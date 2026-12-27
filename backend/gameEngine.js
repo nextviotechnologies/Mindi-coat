@@ -64,31 +64,19 @@ function trickWinner(trick, ledSuit, hukumSuit) {
 // ── LEGAL CARDS ───────────────────────────────────────────────
 // Rules:
 // 1. Must follow led suit if possible
-// 2. Can't follow led suit + HUKUM NOT YET revealed (this is the reveal moment)
-//    → must play hukum suit if they have it, else play freely
-// 3. Can't follow led suit + HUKUM ALREADY revealed (previous trick)
-//    → play any card freely (no obligation to play hukum ever again)
-function getLegalCards(hand, currentTrick, hukumRevealed, hukumCard, hukumJustRevealed=false) {
+// 2. If player doesn't have the led suit, they can play ANY card of their choice
+//    (and if Trump isn't revealed yet, the suit of the card they play becomes TRUMP!)
+function getLegalCards(hand, currentTrick) {
   if (!hand || hand.length === 0) return [];
   if (!currentTrick || currentTrick.length === 0) return hand;
 
-  const ledSuit   = currentTrick[0].card.suit;
-  const hukumSuit = hukumCard?.suit;
+  const ledSuit = currentTrick[0].card.suit;
 
-  // Rule 1: Must follow led suit
+  // Rule 1: Must follow led suit if player has it
   const hasSuit = hand.some(c => c.suit === ledSuit);
   if (hasSuit) return hand.filter(c => c.suit === ledSuit);
 
-  // Rule 2: Can't follow suit — check hukum obligation
-  // hukumJustRevealed = true means this is the exact moment of reveal
-  // → player must play hukum suit if they have it (one-time only)
-  // After this turn, hukumJustRevealed resets to false → play freely
-  if ((hukumJustRevealed || !hukumRevealed) && hukumSuit) {
-    const hasHukum = hand.some(c => c.suit === hukumSuit);
-    if (hasHukum) return hand.filter(c => c.suit === hukumSuit);
-  }
-
-  // Rule 3: play freely
+  // Rule 2: Can't follow led suit — play any card freely (sets Trump if not yet set)
   return hand;
 }
 
@@ -154,17 +142,35 @@ function processPlay(game, playerId, card, playerName) {
   // Remove card from hand
   game.hands[playerId] = hand.filter(c => c.id !== card.id);
 
-  // Hukum is ALWAYS revealed before this play via checkHukumTrigger in server/index.js
-  // Clear the just-revealed flag now that this player has played their card
+  // If Trump hasn't been set yet and player played a different suit (because they lacked ledSuit),
+  // this card's suit becomes the TRUMP for the rest of the game!
+  let hukumTriggered = null;
+  if (!game.hukumRevealed && game.currentTrick.length > 0) {
+    const ledSuit = game.currentTrick[0].card.suit;
+    if (card.suit !== ledSuit) {
+      game.hukumRevealed = true;
+      game.hukumSuit = card.suit;
+      game.hukumCard = card;
+      game.hukumHolderId = playerId;
+      hukumTriggered = {
+        type: "hukum_player_chosen",
+        nextPlayerId: playerId,
+        playerName,
+        hukumCard: card,
+        hukumSuit: card.suit,
+      };
+    }
+  }
+
   game.hukumJustRevealed = false;
   game.currentTrick.push({ playerId, playerName, card });
 
   game.lastEvent = {
     type: "card_played",
     playerId, playerName, card,
-    hukumJustRevealed: false,
+    hukumJustRevealed: Boolean(hukumTriggered),
     hukumSuit: game.hukumSuit,
-    hukumCard: null,
+    hukumCard: hukumTriggered ? card : null,
   };
 
   // ── Trick complete? ──────────────────────────────────────────
@@ -206,18 +212,13 @@ function processPlay(game, playerId, card, playerName) {
     game.currentTurnInTrick++;
   }
 
-  return { success: true };
+  return { success: true, hukumTriggered };
 }
 
 // ── SANITIZE FOR CLIENT ───────────────────────────────────────
 function sanitizeForPlayer(game, playerId) {
   const isHukumHolder = game.hukumHolderId === playerId;
-
-  // HUKUM holder cannot see their hidden card until revealed
-  let myHand = game.hands[playerId] || [];
-  if (isHukumHolder && !game.hukumRevealed) {
-    myHand = myHand.filter(c => c.id !== game.hukumCard.id);
-  }
+  const myHand = game.hands[playerId] || [];
 
   return {
     phase:          game.phase,
@@ -267,28 +268,9 @@ function sanitizeForSpectator(game) {
 // Called after each card play. If it's mid-trick and the next
 // player has no led suit cards and hukum not yet revealed,
 // we reveal hukum NOW before they play so they see it first.
-function checkHukumTrigger(game) {
-  // Only relevant mid-trick and before hukum is revealed
-  if (game.hukumRevealed) return null;
-  if (game.currentTrick.length === 0) return null; // between tricks
-
-  const ledSuit   = game.currentTrick[0].card.suit;
-  const nextPlayer = getCurrentTurn(game);
-  const nextHand   = game.hands[nextPlayer];
-
-  if (!nextHand || nextHand.some(c => c.suit === ledSuit)) return null;
-
-  // Next player has no led suit → reveal hukum now
-  game.hukumRevealed      = true;
-  game.hukumSuit          = game.hukumCard.suit;
-  game.hukumJustRevealed  = true; // cleared after this player plays
-
-  return {
-    type:       "hukum_auto_revealed",
-    nextPlayerId: nextPlayer,
-    hukumCard:  game.hukumCard,
-    hukumSuit:  game.hukumSuit,
-  };
+function checkHukumTrigger() {
+  // Trump is now chosen live when a player cuts with another suit
+  return null;
 }
 
 module.exports = {
