@@ -28,13 +28,13 @@ export default function Card({ card, onClick, selected, disabled, isTrump = fals
       : "linear-gradient(180deg, #ffffff 0%, #f3f4f6 100%)";
 
   const border = selected
-    ? "2px solid #f59e0b"
+    ? "2px solid #facc15"
     : isTrump
       ? "1.5px solid #4ade80"
       : "1.5px solid #d1d5db";
 
   const shadow = selected
-    ? "0 0 0 3px rgba(245, 158, 11, 0.38), 0 8px 20px rgba(0,0,0,0.45)"
+    ? "0 0 0 3px rgba(250, 204, 21, 0.75), 0 0 22px rgba(250, 204, 21, 0.75), 0 8px 20px rgba(0,0,0,0.45)"
     : isTrump
       ? "0 0 14px rgba(132, 224, 69, 0.55), 0 3px 10px rgba(0,0,0,0.4)"
       : "0 3px 10px rgba(0,0,0,0.38)";

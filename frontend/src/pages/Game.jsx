@@ -391,16 +391,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const SEAT_OFF_Y       = isLandscape ? 16 : isMobile ? 26 : 32;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
-  // Hand UI (always sorted By Suit, compact & never cut off at bottom)
+  // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click or slide-up = play, no Play button)
   const handUI = !isSpectator && (
     <div className="hand-dock-inner">
-      {isMyTurn && selected && (
-        <div className="floating-play-row">
-          <button className="play-btn" onClick={playCard}>
-            Play {selected.rank}{selected.suit}
-          </button>
-        </div>
-      )}
       <div className="hand-cards-row">
         {sortedHand.map((card) => {
           const isCardDisabled = !isMyTurn || !legal.find(c => c.id === card.id);
