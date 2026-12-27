@@ -1551,43 +1551,79 @@ select {
   min-height: 0;
 }
 
-/* ── LEFT/CENTER COLUMN: table (middle) + hand (bottom) ─────── */
+/* ── MINIMAL FLOATING CORNER CONTROLS (NO TOPBAR STRIP) ─────── */
+.corner-controls {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.corner-controls-left {
+  left: max(10px, env(safe-area-inset-left));
+}
+
+.corner-controls-right {
+  right: max(10px, env(safe-area-inset-right));
+}
+
+.floating-event-pill {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.floating-banner {
+  position: fixed;
+  top: max(42px, calc(env(safe-area-inset-top) + 34px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 46;
+  border-radius: 20px;
+  border: 1px solid rgba(224, 92, 92, 0.35);
+  padding: 4px 14px;
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ── LEFT/CENTER COLUMN: fixed table + corner seat + bottom hand ── */
 .game-center-col {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
   overflow: hidden;
-  padding: 6px 12px 6px;
   min-width: 0;
   position: relative;
 }
 
 .pseat-me-corner {
   position: absolute !important;
-  left: 14px !important;
-  bottom: 8px !important;
+  left: max(14px, env(safe-area-inset-left)) !important;
+  bottom: max(8px, env(safe-area-inset-bottom)) !important;
   top: auto !important;
   transform: none !important;
   z-index: 25 !important;
 }
 
-/* ── TABLE SCENE (Oval Poker Table) ─────────────────────────── */
+/* ── TABLE SCENE (Oval Poker Table — FIXED vertical position) ── */
 .table-scene {
   position: relative;
-  flex: 1;
-  min-height: 220px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 1;
 }
 
 .oval-scene {
-  flex: none;
-  margin: auto;
+  position: absolute;
+  top: 41%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
 }
 
 /* ── FELT OVAL (Wooden Rim + Emerald Felt + Inner Gold Trim) ── */
@@ -1813,8 +1849,53 @@ select {
 }
 
 .pseat-active .pseat-avatar {
-  border-color: #fde047;
-  box-shadow: 0 0 0 3px rgba(240, 201, 107, 0.3), 0 0 18px rgba(240, 201, 107, 0.65);
+  border-color: #4ade80;
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.45);
+}
+
+.pseat-avatar.has-timer-ring {
+  border-color: transparent;
+}
+
+.pseat-timer-svg {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pseat-timer-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 3.5;
+}
+
+.pseat-timer-progress {
+  fill: none;
+  stroke: #4ade80;
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(74, 222, 128, 0.7));
+  animation-name: timerRingDrain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.pseat-timer-progress.urgent {
+  stroke: #f87171;
+  filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.85));
+}
+
+@keyframes timerRingDrain {
+  from {
+    stroke-dashoffset: var(--ring-start, 0);
+  }
+  to {
+    stroke-dashoffset: var(--ring-end, 163.36);
+  }
 }
 
 .pseat-me .pseat-avatar {
@@ -1832,20 +1913,27 @@ select {
   padding: 1px 4px;
   border-radius: 6px;
   border: 1px solid #fff3c4;
+  z-index: 3;
 }
 
 .pseat-timer {
   position: absolute;
-  top: -6px;
-  right: -8px;
-  background: #dc2626;
+  top: -7px;
+  right: -10px;
+  background: #15803d;
   color: #ffffff;
   font-size: 9px;
   font-weight: 800;
   padding: 1px 5px;
   border-radius: 10px;
-  border: 1px solid #fecaca;
+  border: 1px solid #86efac;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  z-index: 4;
+}
+
+.pseat-timer.urgent {
+  background: #dc2626;
+  border-color: #fecaca;
 }
 
 .medallion-timer {
@@ -2149,11 +2237,12 @@ select {
 }
 
 .bottom-hand-dock {
-  position: relative;
+  position: absolute;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 22;
   max-width: calc(100vw - 170px);
-  margin: 0 auto;
-  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3173,8 +3262,10 @@ select {
   }
 
   .table-scene {
-    flex: none;
-    margin: auto;
+    position: absolute;
+    top: 41%;
+    left: 50%;
+    transform: translate(-50%, -50%);
   }
 
   .felt-circle {

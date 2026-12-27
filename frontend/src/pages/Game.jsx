@@ -104,21 +104,46 @@ function getInitials(name) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-function PlayerSeat({ name, angle, isMe, isCurrentTurn, turnSecondsLeft, cardCount, isHukumHolder, hukumRevealed, tableRx, tableRy, seatOffX, seatOffY, isSpectator, isBot }) {
+const TURN_DURATION_MS = 7000;
+
+function PlayerSeat({ name, angle, isMe, isCurrentTurn, turnSecondsLeft, turnDeadline, cardCount, isHukumHolder, hukumRevealed, tableRx, tableRy, seatOffX, seatOffY, isSpectator, isBot }) {
   const RAD  = Math.PI / 180;
   const rx = tableRx + seatOffX;
   const ry = tableRy + seatOffY;
   const x = Math.cos((angle + 90) * RAD) * rx;
   const y = Math.sin((angle + 90) * RAD) * ry;
 
+  const showRing = Boolean(isCurrentTurn && turnDeadline && turnSecondsLeft !== null);
+  const remainingMs = showRing ? Math.max(0, turnDeadline - Date.now()) : 0;
+  const initialFrac = showRing ? Math.min(1, remainingMs / TURN_DURATION_MS) : 0;
+  const ringR = 26;
+  const ringC = 2 * Math.PI * ringR;
+  const startOffset = ringC * (1 - initialFrac);
+  const isUrgent = turnSecondsLeft !== null && turnSecondsLeft <= 3;
+
   return (
     <div className={`pseat${isMe ? " pseat-me pseat-me-corner" : ""}${isCurrentTurn ? " pseat-active" : ""}`}
       style={isMe ? undefined : { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}>
-      <div className="pseat-avatar">
+      <div className={`pseat-avatar${showRing ? " has-timer-ring" : ""}`}>
+        {showRing && (
+          <svg key={turnDeadline} className="pseat-timer-svg" viewBox="0 0 60 60" aria-hidden="true">
+            <circle className="pseat-timer-track" cx="30" cy="30" r={ringR} />
+            <circle
+              className={`pseat-timer-progress${isUrgent ? " urgent" : ""}`}
+              cx="30" cy="30" r={ringR}
+              strokeDasharray={ringC}
+              style={{
+                "--ring-start": `${startOffset}`,
+                "--ring-end": `${ringC}`,
+                animationDuration: `${remainingMs}ms`,
+              }}
+            />
+          </svg>
+        )}
         <Avatar name={name} />
         {isMe && <span className="pseat-vip">YOU</span>}
-        {isCurrentTurn && turnSecondsLeft !== null && (
-          <span className="pseat-timer">{turnSecondsLeft}s</span>
+        {showRing && (
+          <span className={`pseat-timer${isUrgent ? " urgent" : ""}`}>{turnSecondsLeft}s</span>
         )}
       </div>
       <div className="pseat-name">
@@ -375,8 +400,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
   // Oval poker table dimensions — big & centered like Image 2
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.62, 460) : isMobile ? Math.min(vw - 80, 340) : Math.min(vw - 200, 680);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.42, 165) : isMobile ? 165 : Math.min(vh * 0.44, 300);
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.64, 460) : isMobile ? Math.min(vw - 80, 340) : Math.min(vw - 200, 680);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.48, 185) : isMobile ? 165 : Math.min(vh * 0.46, 310);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
   const SEAT_OFF_X       = isLandscape ? 42 : isMobile ? 36 : 64;
@@ -490,80 +515,63 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         <RemoteAudio key={sid} stream={stream} muted={speakerMuted} />
       ))}
 
-      {/* ── TOP BAR ── */}
-      <div className="game-topbar">
-        <div className="topbar-left">
-          {/* Leader: End Game only. Non-leader: Leave Game only. */}
-          {session.isLeader
-            ? <button className="end-game-btn" onClick={() => setShowEndConfirm(true)}>End Game</button>
-            : <button className="end-game-btn" onClick={handleLeaveGame}>Leave Game</button>
-          }
-          <button
-            className={`topbar-icon-btn voice-speaker-btn${speakerMuted ? " muted" : ""}`}
-            onClick={toggleSpeaker}
-            title={speakerMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}
-            aria-label={speakerMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}>
-            {speakerMuted ? "🔇" : "🔊"}
+      {/* ── MINIMAL FLOATING CORNER CONTROLS (no topbar strip) ── */}
+      <div className="corner-controls corner-controls-left">
+        {session.isLeader
+          ? <button className="end-game-btn" onClick={() => setShowEndConfirm(true)}>End Game</button>
+          : <button className="end-game-btn" onClick={handleLeaveGame}>Leave Game</button>
+        }
+        <button
+          className={`topbar-icon-btn voice-speaker-btn${speakerMuted ? " muted" : ""}`}
+          onClick={toggleSpeaker}
+          title={speakerMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}
+          aria-label={speakerMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}>
+          {speakerMuted ? "🔇" : "🔊"}
+        </button>
+        <button
+          className={`topbar-icon-btn voice-topbar-btn${voiceActive ? (micMuted ? " muted" : " active") : ""}`}
+          onClick={toggleMic}
+          title={!voiceActive ? "Join Voice Chat" : micMuted ? "Unmute Mic" : "Mute Mic"}
+          aria-label="Voice Chat Mic">
+          <span>{!voiceActive ? "🎙️" : micMuted ? "🔇" : "🎙️"}</span>
+        </button>
+        {voiceActive && (
+          <button className="topbar-icon-btn voice-leave-btn" onClick={leaveVoice} title="Leave Voice Chat" aria-label="Leave Voice Chat">
+            ✕
           </button>
-          <button
-            className={`topbar-icon-btn voice-topbar-btn${voiceActive ? (micMuted ? " muted" : " active") : ""}`}
-            onClick={toggleMic}
-            title={!voiceActive ? "Join Voice Chat" : micMuted ? "Unmute Mic" : "Mute Mic"}
-            aria-label="Voice Chat Mic">
-            <span>{!voiceActive ? "🎙️" : micMuted ? "🔇" : "🎙️"}</span>
-          </button>
-          {voiceActive && (
-            <button className="topbar-icon-btn voice-leave-btn" onClick={leaveVoice} title="Leave Voice Chat" aria-label="Leave Voice Chat">
-              ✕
-            </button>
-          )}
-        </div>
+        )}
+      </div>
 
-        <div className="topbar-center-group">
-          <div className="topbar-wonpiles">
-            <WonPile cards={wonCards.A} teamLabel="TEAM A" teamColor="var(--blue)" variant="a" prefix="A" n={n} />
-          </div>
-          <div className="topbar-brand">
-            <span className="topbar-crown">👑</span>
-            <span className="game-topbar-title">MINDI</span>
-            <span className="game-topbar-sub">COAT</span>
-          </div>
-          <div className="topbar-wonpiles">
-            <WonPile cards={wonCards.B} teamLabel="TEAM B" teamColor="var(--accent)" variant="b" prefix="B" n={n} />
-          </div>
-        </div>
-
-        <div className="topbar-actions">
-          <span className="game-room-code">{session.roomCode}</span>
-          <button
-            className="topbar-icon-btn rotate-btn"
-            onClick={handleToggleRotate}
-            title="Rotate Screen (Portrait / Landscape)"
-            aria-label="Rotate Screen">
-            ↻
-          </button>
-          <button
-            className={`topbar-icon-btn chat-topbar-btn${unread ? " has-unread" : ""}`}
-            onClick={openChat}
-            title="Open Chat"
-            aria-label="Chat">
-            💬{unread && <span className="fab-dot" />}
-          </button>
-        </div>
+      <div className="corner-controls corner-controls-right">
+        <span className="game-room-code">{session.roomCode}</span>
+        <button
+          className="topbar-icon-btn rotate-btn"
+          onClick={handleToggleRotate}
+          title="Rotate Screen (Portrait / Landscape)"
+          aria-label="Rotate Screen">
+          ↻
+        </button>
+        <button
+          className={`topbar-icon-btn chat-topbar-btn${unread ? " has-unread" : ""}`}
+          onClick={openChat}
+          title="Open Chat"
+          aria-label="Chat">
+          💬{unread && <span className="fab-dot" />}
+        </button>
       </div>
 
       {rotateToast && <div className="rotate-toast">📱 {rotateToast}</div>}
 
-      {paused && <div className="pause-banner">⏸ {paused}</div>}
+      {paused && <div className="pause-banner floating-banner">⏸ {paused}</div>}
+
+      {/* Event / Win announcement floating (never shifts table) */}
+      {event && <div className="game-event-pill floating-event-pill">{formatEvent(event)}</div>}
 
       {/* ── GAME BODY ── */}
       <div className="game-body">
 
-        {/* MAIN STAGE: oval table (center) + your seat (bottom-left) + your hand (bottom-center) */}
+        {/* MAIN STAGE: oval table (fixed center) + your seat (bottom-left) + your hand (bottom-center) */}
         <div className="game-center-col">
-
-          {/* Event / Win announcement outside the table */}
-          {event && <div className="game-event-pill">{formatEvent(event)}</div>}
 
           {/* Oval Poker Table Scene */}
           <div className="table-scene oval-scene" style={{ width: TABLE_W + SEAT_OFF_X * 2, height: TABLE_H + SEAT_OFF_Y * 2 }}>
@@ -634,6 +642,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                   name={getPlayerName(pid)} angle={angleFor(seqIdx)}
                   isMe={false} isCurrentTurn={gs.currentTurn===pid}
                   turnSecondsLeft={gs.currentTurn===pid ? turnSecondsLeft : null}
+                  turnDeadline={!paused && gs.currentTurn===pid ? gs.turnDeadline : null}
                   cardCount={gs.handSizes?.[pid]??0}
                   isHukumHolder={false}
                   hukumRevealed={gs.hukumRevealed}
@@ -651,6 +660,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
               name={getPlayerName(session.playerId)} angle={0}
               isMe={true} isCurrentTurn={gs.currentTurn===session.playerId}
               turnSecondsLeft={gs.currentTurn===session.playerId ? turnSecondsLeft : null}
+              turnDeadline={!paused && gs.currentTurn===session.playerId ? gs.turnDeadline : null}
               cardCount={myHand.length}
               isHukumHolder={gs.isHukumHolder}
               hukumRevealed={gs.hukumRevealed}
