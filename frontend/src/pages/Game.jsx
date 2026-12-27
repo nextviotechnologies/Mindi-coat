@@ -84,9 +84,9 @@ function WonPile({ cards, teamLabel, teamColor, n }) {
 }
 
 // ── PLAYER SEAT ───────────────────────────────────────────────
-function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder, hukumRevealed, tableR, isSpectator, isBot }) {
+function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder, hukumRevealed, tableR, seatOffset, isSpectator }) {
   const RAD  = Math.PI / 180;
-  const seatR = tableR + 58;
+  const seatR = tableR + seatOffset;
   // +90° puts angle 0 ("You") at the BOTTOM of the table, partner at TOP, opponents LEFT & RIGHT
   const x = Math.cos((angle + 90) * RAD) * seatR;
   const y = Math.sin((angle + 90) * RAD) * seatR;
@@ -149,8 +149,15 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [bots, setBots]                     = useState(() =>
     Object.fromEntries((initialBotIds || []).map(id => [id, true]))
   );
+  const [vw, setVw]                         = useState(() => typeof window !== "undefined" ? window.innerWidth : 1024);
   const chatRef      = useRef();
   const countdownRef = useRef();
+
+  useEffect(() => {
+    const onResize = () => setVw(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const showHukumOverlay = (card, playerName, suit) => {
     setHukumReveal({ card, playerName, suit });
@@ -236,9 +243,12 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const n               = gs.n || 4;
   const wonCards        = gs.wonCards || { A:[], B:[] };
 
-  const myIdx   = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
-  const TABLE_R = 110;
-  const angleFor = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
+  const myIdx      = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
+  const isSmall    = vw <= 400;
+  const isMobile   = vw <= 680;
+  const TABLE_R    = isSmall ? 68 : isMobile ? 80 : 110;
+  const SEAT_OFF   = isSmall ? 38 : isMobile ? 44 : 58;
+  const angleFor   = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (shared between desktop right panel and mobile bottom panel)
   const SORT_MODES = [
@@ -403,7 +413,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 isMe={pid===session.playerId} isCurrentTurn={gs.currentTurn===pid}
                 cardCount={pid===session.playerId ? myHand.length : (gs.handSizes?.[pid]??0)}
                 isHukumHolder={pid===session.playerId && gs.isHukumHolder}
-                hukumRevealed={gs.hukumRevealed} tableR={TABLE_R} isSpectator={isSpectator}
+                hukumRevealed={gs.hukumRevealed} tableR={TABLE_R} seatOffset={SEAT_OFF} isSpectator={isSpectator}
                 isBot={bots[pid]} />
             ))}
           </div>

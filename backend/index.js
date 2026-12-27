@@ -471,6 +471,18 @@ io.on("connection", (socket) => {
       }
     });
 
+    // Keep teams balanced even if host manually overfilled one team
+    while (room.teamA.length > slotsPerTeam) {
+      const moved = room.teamA.pop();
+      room.teamB.push(moved);
+      room.players[moved].team = "B";
+    }
+    while (room.teamB.length > slotsPerTeam) {
+      const moved = room.teamB.pop();
+      room.teamA.push(moved);
+      room.players[moved].team = "A";
+    }
+
     // Fill any missing slots with auto-playing players using random names
     const usedNames = new Set(Object.values(room.players).map(p => (p.name || "").toLowerCase()));
     let botNum = 1;

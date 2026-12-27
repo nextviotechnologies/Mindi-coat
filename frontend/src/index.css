@@ -921,16 +921,26 @@ input, select { font-family: inherit; }
    ════════════════════════════════════════════════════════════ */
 @media (max-width: 680px) {
 
+  /* ── HOME ── */
+  .home-page           { padding: 16px; }
+  .home-logo           { margin-bottom: 28px; }
+  .home-logo-title     { font-size: 38px; letter-spacing: 4px; }
+  .home-tab            { font-size: 12px; padding: 8px 6px; }
+
   /* ── LOBBY ── */
   .lobby-page          { padding: 16px; }
   .lobby-title         { font-size: 20px; }
   .lobby-code          { font-size: 18px; letter-spacing: 3px; }
   .lobby-teams-grid    { grid-template-columns: 1fr; }
   .lobby-header        { flex-direction: column; align-items: flex-start; margin-bottom: 14px; padding-bottom: 14px; }
-  .lobby-room-code     { align-items: flex-start; }
+  .lobby-room-code     { align-items: flex-start; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
   .lobby-player-row    { padding: 10px 12px; }
   .lobby-assign-grid   { gap: 6px; }
   .lobby-assign-player { padding: 6px 10px; font-size: 13px; }
+
+  /* ── RESULTS ── */
+  .results-card        { padding: 28px 20px; }
+  .results-title       { font-size: 28px; margin-bottom: 20px; }
 
   /* ── TOPBAR: compact single row ── */
   .game-topbar {
@@ -975,12 +985,15 @@ input, select { font-family: inherit; }
     -webkit-overflow-scrolling: touch;
   }
 
-  /* ── TABLE SCENE: responsive square, capped size ── */
+  /* ── TABLE SCENE: responsive square, roomy enough for seats ── */
   .table-scene {
-    width:  min(calc(100vw - 16px), 300px);
-    height: min(calc(100vw - 16px), 300px);
+    width:  min(calc(100vw - 16px), 330px);
+    height: min(calc(100vw - 16px), 330px);
+    min-height: 290px;
+    max-height: 340px;
+    flex: none;
     flex-shrink: 0;
-    margin: 0 auto;
+    margin: 2px auto;
   }
 
   .felt-circle {
@@ -1045,13 +1058,30 @@ input, select { font-family: inherit; }
     overflow: hidden;
   }
 
-  /* Hand title row */
+  /* Hand header + sort bar compact on mobile */
+  .hand-header-row {
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hand-header-row::-webkit-scrollbar { display: none; }
   .hand-title {
     font-size: 10px;
-    margin-bottom: 6px;
-    letter-spacing: 1px;
+    margin-bottom: 0;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
   }
   .hand-count { font-size: 9px; }
+  .sort-bar {
+    flex-wrap: nowrap;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .sort-btn {
+    padding: 2px 7px;
+    font-size: 10px;
+  }
 
   /* Cards: single horizontal scroll row, no wrap */
   .hand-cards-row {
@@ -1067,10 +1097,13 @@ input, select { font-family: inherit; }
   .hand-cards-row::-webkit-scrollbar { display: none; }
 
   /* Play button */
+  .hand-action-row { min-height: 32px; margin-top: 4px; }
   .play-btn {
-    margin-top: 8px;
-    padding: 10px;
+    margin-top: 0;
+    padding: 9px 20px;
     font-size: 14px;
+    width: 100%;
+    min-width: 0;
   }
 
   .wait-turn { padding: 4px 0 2px; font-size: 11px; }
@@ -1181,10 +1214,11 @@ input, select { font-family: inherit; }
 }
 
 /* ── VERY SMALL PHONES ── */
-@media (max-width: 380px) {
+@media (max-width: 400px) {
   .table-scene {
-    width: min(calc(100vw - 12px), 260px);
-    height: min(calc(100vw - 12px), 260px);
+    width: min(calc(100vw - 12px), 270px);
+    height: min(calc(100vw - 12px), 270px);
+    min-height: 250px;
   }
   .pseat-name {
     padding: 2px 5px;
