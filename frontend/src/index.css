@@ -3387,7 +3387,7 @@ select {
 
   .bottom-hand-dock {
     max-width: calc(100vw - 170px);
-    bottom: max(4px, env(safe-area-inset-bottom));
+    bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
     padding-bottom: 0;
   }
 
