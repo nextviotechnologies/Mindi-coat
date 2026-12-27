@@ -11,6 +11,47 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [gameStartData, setGameStartData] = useState(null);
   const [gameResult, setGameResult] = useState(null);
+  const [vp, setVp] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1024,
+    h: typeof window !== "undefined" ? window.innerHeight : 768,
+    coarse: typeof window !== "undefined" ? Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) : false,
+  }));
+  const [rotateHint, setRotateHint] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => {
+      setVp({
+        w: window.innerWidth,
+        h: window.innerHeight,
+        coarse: Boolean(window.matchMedia?.("(pointer: coarse)")?.matches),
+      });
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+    };
+  }, []);
+
+  const isMobileDevice = vp.coarse || Math.min(vp.w, vp.h) <= 680;
+  const mustRotateToLandscape = isMobileDevice && vp.h > vp.w;
+
+  const handleForceLandscape = async () => {
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+      if (screen.orientation?.lock) {
+        await screen.orientation.lock("landscape");
+        return;
+      }
+    } catch {
+      // Browser blocked programmatic lock (e.g., iOS Safari)
+    }
+    setRotateHint(true);
+    setTimeout(() => setRotateHint(false), 3000);
+  };
 
   // Pre-warm backend server immediately so Render wakes up before user clicks Play
   useEffect(() => {
@@ -119,6 +160,28 @@ export default function App() {
     setGameResult(null);
     setPage("home");
   };
+
+  if (mustRotateToLandscape) {
+    return (
+      <div className="rotate-required-overlay">
+        <div className="rotate-required-card">
+          <div className="rotate-required-icon">📱 ↻</div>
+          <div className="rotate-required-title">Rotate Your Phone</div>
+          <p className="rotate-required-sub">
+            Please rotate your mobile device to <strong>Landscape</strong> mode to open &amp; play Mindi Coat.
+          </p>
+          <button className="rotate-required-btn" onClick={handleForceLandscape}>
+            ↻ Rotate to Landscape
+          </button>
+          {rotateHint && (
+            <p className="rotate-required-sub" style={{ marginTop: "12px", marginBottom: 0, color: "var(--accent)" }}>
+              Please turn your phone sideways (enable Auto-Rotate if locked).
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (page === "home")    return <Home onJoined={handleJoined} />;
   if (page === "lobby")   return <Lobby session={session} onGameStart={handleGameStart} onGoHome={handleGoHome} />;

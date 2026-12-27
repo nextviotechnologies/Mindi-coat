@@ -318,7 +318,6 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isLandscape      = vh <= 520 && vw > vh;
   const isSmall          = vw <= 400;
   const isMobile         = vw <= 680;
-  const isMobilePortrait = isMobile && vh > vw;
   // Oval poker table dimensions (wide stadium shape)
   const TABLE_W          = isLandscape ? Math.min(vw * 0.56, 390) : isMobile ? Math.min(vw - 90, 320) : Math.min(vw - 260, 620);
   const TABLE_H          = isLandscape ? Math.min(vh * 0.44, 175) : isMobile ? 165 : Math.min(vh * 0.36, 260);
@@ -657,22 +656,6 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         onClick={openChat} aria-label="Chat">
         💬{unread && <span className="fab-dot" />}
       </button>
-
-      {/* ── MOBILE PORTRAIT ROTATION WARNING ── */}
-      {isMobilePortrait && (
-        <div className="rotate-required-overlay">
-          <div className="rotate-required-card">
-            <div className="rotate-required-icon">📱 ↻</div>
-            <div className="rotate-required-title">Rotate Your Phone</div>
-            <p className="rotate-required-sub">
-              Please rotate your mobile device to <strong>Landscape</strong> mode to play Mindi Coat.
-            </p>
-            <button className="rotate-required-btn" onClick={handleToggleRotate}>
-              ↻ Rotate to Landscape
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ── MOBILE CHAT DRAWER ── */}
       {chatOpen && (
