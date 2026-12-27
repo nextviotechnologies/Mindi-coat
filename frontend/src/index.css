@@ -1385,9 +1385,36 @@ select {
   min-width: 0;
 }
 .topbar-wonpiles {
-  display: none;
-  width: 170px;
+  display: block;
+  width: 185px;
   flex-shrink: 1;
+}
+.topbar-wonpiles .wonpile {
+  padding: 4px 8px;
+}
+.topbar-wonpiles .wonpile-header {
+  margin-bottom: 3px;
+  font-size: 10px;
+}
+.topbar-wonpiles .wonpile-trick-slot,
+.topbar-wonpiles .wonpile-trick-back,
+.topbar-wonpiles .wonpile-trick-ten {
+  width: 16px;
+  height: 22px;
+}
+.voice-topbar-btn.active {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.16);
+  color: #bbf7d0;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.3);
+}
+.voice-topbar-btn.muted,
+.voice-leave-btn {
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+.chat-topbar-btn {
+  position: relative;
 }
 .topbar-brand {
   display: flex;
@@ -1524,17 +1551,27 @@ select {
   min-height: 0;
 }
 
-/* ── LEFT/CENTER COLUMN: won piles (top) + table (middle) + hand (bottom) ── */
+/* ── LEFT/CENTER COLUMN: table (middle) + hand (bottom) ─────── */
 .game-center-col {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
   overflow: hidden;
-  padding: 10px 16px 12px;
+  padding: 6px 12px 6px;
   min-width: 0;
+  position: relative;
+}
+
+.pseat-me-corner {
+  position: absolute !important;
+  left: 14px !important;
+  bottom: 8px !important;
+  top: auto !important;
+  transform: none !important;
+  z-index: 25 !important;
 }
 
 /* ── TABLE SCENE (Oval Poker Table) ─────────────────────────── */
@@ -2111,22 +2148,58 @@ select {
   font-weight: 600;
 }
 
+.bottom-hand-dock {
+  position: relative;
+  z-index: 22;
+  max-width: calc(100vw - 170px);
+  margin: 0 auto;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hand-dock-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+.floating-play-row {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+}
+
 .hand-cards-row {
   display: flex;
   flex-wrap: nowrap;
   gap: 0;
   justify-content: safe center;
   overflow-x: auto;
-  padding: 18px 10px 6px;
-  scrollbar-width: thin;
+  max-width: 100%;
+  padding: 12px 12px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
+}
+.hand-cards-row::-webkit-scrollbar {
+  display: none;
 }
 
 .hand-card-slide-wrap {
   flex-shrink: 0;
   touch-action: pan-x;
   border-radius: 10px;
-  margin-left: -8px;
+  margin-left: -6px;
+}
+
+.hand-card-slide-wrap.dense {
+  margin-left: -12px;
 }
 
 .hand-card-slide-wrap:first-child {
@@ -2297,7 +2370,68 @@ select {
 }
 
 .mobile-chat-backdrop {
-  display: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.mobile-chat-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(360px, 100%);
+  height: min(65dvh, 420px);
+  background: var(--surface);
+  border-radius: 16px 16px 0 0;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5);
+  animation: slideUp 0.22s ease;
+}
+
+.mobile-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.mobile-chat-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.mobile-chat-drawer .chat-messages-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-chat-drawer .chat-input-row {
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mobile-chat-drawer .chat-input-field {
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+.mobile-chat-drawer .chat-send-btn {
+  padding: 10px 14px;
+  font-size: 16px;
 }
 
 /* ── HUKUM OVERLAY ──────────────────────────────────────────── */
@@ -2972,7 +3106,7 @@ select {
    ════════════════════════════════════════════════════════════ */
 @media (max-height: 520px) and (orientation: landscape) {
   .game-topbar {
-    padding: 4px 12px;
+    padding: 3px 10px;
   }
 
   .topbar-crown {
@@ -3012,17 +3146,14 @@ select {
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 10px 6px;
-    gap: 4px;
+    padding: 2px 8px 4px;
+    gap: 2px;
     overflow: hidden;
   }
 
-  .wonpiles-row {
-    display: none;
-  }
   .topbar-wonpiles {
     display: block;
-    width: 150px;
+    width: 148px;
   }
   .topbar-wonpiles .wonpile {
     padding: 3px 6px;
@@ -3037,8 +3168,8 @@ select {
   .topbar-wonpiles .wonpile-trick-slot,
   .topbar-wonpiles .wonpile-trick-back,
   .topbar-wonpiles .wonpile-trick-ten {
-    width: 14px;
-    height: 19px;
+    width: 13px;
+    height: 18px;
   }
 
   .table-scene {
@@ -3065,83 +3196,53 @@ select {
   }
 
   .pseat-avatar {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     font-size: 9px;
   }
 
   .pseat-name {
     font-size: 9px;
     padding: 1px 6px;
-    max-width: 76px;
+    max-width: 80px;
   }
 
   .pseat-cards {
-    display: none;
-  }
-
-  .game-right-col {
-    display: none;
-  }
-
-  .desktop-hand-panel {
     display: flex;
-    width: 100%;
-    max-width: 720px;
-    padding: 4px 10px 5px;
-    gap: 2px;
-    flex-shrink: 0;
+    height: 12px;
   }
 
-  .mobile-hand-bar {
-    display: none;
+  .pseat-cardback {
+    width: 9px;
+    height: 12px;
   }
 
-  .hand-header-row {
-    gap: 6px;
+  .pseat-me-corner {
+    left: 10px !important;
+    bottom: 6px !important;
   }
 
-  .hand-title {
-    font-size: 10px;
-  }
-
-  .sort-btn {
-    padding: 2px 7px;
-    font-size: 10px;
+  .bottom-hand-dock {
+    max-width: calc(100vw - 135px);
+    padding-bottom: 2px;
   }
 
   .hand-cards-row {
-    padding: 8px 6px 2px;
-    justify-content: center;
-    overflow: visible;
+    padding: 10px 8px 2px;
   }
 
   .hand-card-slide-wrap {
     margin-left: -6px;
   }
 
-  .hand-action-row {
-    min-height: 22px;
-  }
-
-  .wait-turn,
-  .wait-turn-pill {
-    font-size: 11px;
-    padding: 2px 10px;
+  .hand-card-slide-wrap.dense {
+    margin-left: -13px;
   }
 
   .play-btn {
     padding: 4px 16px;
     font-size: 12px;
-  }
-
-  .mobile-chat-fab {
-    display: flex;
-    bottom: 8px;
-    right: 8px;
-    width: 36px;
-    height: 36px;
-    font-size: 15px;
+    min-width: 120px;
   }
 }
 

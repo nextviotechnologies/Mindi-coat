@@ -83,12 +83,18 @@ function addChatMessage(roomCode, senderName, message, isSpectator = false) {
   return msg;
 }
 
+function getPlayerNamesMap(room) {
+  if (!room?.players) return {};
+  return Object.fromEntries(Object.values(room.players).map(p => [p.id, p.name]));
+}
+
 function broadcastGameState(roomCode) {
   const room = getRoom(roomCode);
   if (!room || !room.game) return;
 
   const turnDeadline = room.turnDeadline || null;
   const overrideTrick = room.displayTrick || null;
+  const playerNames = getPlayerNamesMap(room);
 
   Object.values(room.players).forEach(p => {
     if (p.socketId) {
@@ -97,6 +103,7 @@ function broadcastGameState(roomCode) {
         ...state,
         currentTrick: overrideTrick || state.currentTrick,
         turnDeadline,
+        playerNames,
       });
     }
   });
@@ -107,6 +114,7 @@ function broadcastGameState(roomCode) {
       ...state,
       currentTrick: overrideTrick || state.currentTrick,
       turnDeadline,
+      playerNames,
     });
   });
 }
@@ -776,15 +784,23 @@ function startGameForRoom(roomCode) {
     const room = getRoom(roomCode);
     if (!room || !room.game) return;
     const player = Object.values(room.players).find(p => p.socketId === socket.id);
+    const playerNames = getPlayerNamesMap(room);
+    const overrideTrick = room.displayTrick || null;
     if (player) {
+      const state = sanitizeForPlayer(room.game, player.id);
       socket.emit("game_state", {
-        ...sanitizeForPlayer(room.game, player.id),
+        ...state,
+        currentTrick: overrideTrick || state.currentTrick,
         turnDeadline: room.turnDeadline || null,
+        playerNames,
       });
     } else if (room.spectators[socket.id]) {
+      const state = sanitizeForSpectator(room.game);
       socket.emit("game_state", {
-        ...sanitizeForSpectator(room.game),
+        ...state,
+        currentTrick: overrideTrick || state.currentTrick,
         turnDeadline: room.turnDeadline || null,
+        playerNames,
       });
     }
   });

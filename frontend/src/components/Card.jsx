@@ -1,62 +1,71 @@
-const RED = ["♥","♦"];
+const RED = ["♥", "♦"];
 
-export default function Card({ card, onClick, selected, disabled, isTrump=false, size="md", faceDown }) {
+export default function Card({ card, onClick, selected, disabled, isTrump = false, size = "md", faceDown }) {
   const isRed = RED.includes(card?.suit);
   const sizes = {
-    xs: { width:40, height:58, rankSize:10, suitSize:15 },
-    sm: { width:44, height:62, rankSize:11, suitSize:16 },
-    md: { width:58, height:82, rankSize:13, suitSize:22 },
-    lg: { width:68, height:96, rankSize:15, suitSize:26 },
+    xs: { width: 46, height: 66, rankSize: 13, miniSuitSize: 10, suitSize: 20 },
+    sm: { width: 44, height: 62, rankSize: 12, miniSuitSize: 10, suitSize: 18 },
+    md: { width: 58, height: 84, rankSize: 15, miniSuitSize: 12, suitSize: 24 },
+    lg: { width: 68, height: 98, rankSize: 17, miniSuitSize: 13, suitSize: 28 },
   };
   const sz = sizes[size] || sizes.md;
 
   if (faceDown) return (
-    <div style={{ width:sz.width, height:sz.height, borderRadius:8, flexShrink:0,
-      background:"linear-gradient(135deg,#1e3a5f,#0f2040)",
-      border:"1.5px solid #2a4a7f", display:"flex", alignItems:"center",
-      justifyContent:"center", fontSize:sz.suitSize, opacity:0.9 }}>
+    <div style={{
+      width: sz.width, height: sz.height, borderRadius: 8, flexShrink: 0,
+      background: "linear-gradient(135deg,#1e3a5f,#0f2040)",
+      border: "1.5px solid #2a4a7f", display: "flex", alignItems: "center",
+      justifyContent: "center", fontSize: sz.suitSize, opacity: 0.9,
+    }}>
       🂠
     </div>
   );
 
   const bg = selected
-    ? "#fffbeb"
+    ? "linear-gradient(180deg, #fef9c3 0%, #fde68a 100%)"
     : isTrump
-      ? "linear-gradient(155deg, #f0fdf4 0%, #bbf7d0 100%)"
-      : "#ffffff";
+      ? "linear-gradient(180deg, #c2f97c 0%, #8de049 100%)"
+      : "linear-gradient(180deg, #ffffff 0%, #f3f4f6 100%)";
 
   const border = selected
-    ? "2px solid #e8c97a"
+    ? "2px solid #f59e0b"
     : isTrump
-      ? "2px solid rgba(34, 197, 94, 0.85)"
-      : "1.5px solid #ddd";
+      ? "1.5px solid #4ade80"
+      : "1.5px solid #d1d5db";
 
   const shadow = selected
-    ? "0 0 0 3px rgba(232,201,122,0.35), 0 6px 20px rgba(0,0,0,0.4)"
+    ? "0 0 0 3px rgba(245, 158, 11, 0.38), 0 8px 20px rgba(0,0,0,0.45)"
     : isTrump
-      ? "0 0 14px rgba(34, 197, 94, 0.5), inset 0 0 10px rgba(22, 163, 74, 0.18), 0 2px 8px rgba(0,0,0,0.35)"
-      : "0 2px 8px rgba(0,0,0,0.35)";
+      ? "0 0 14px rgba(132, 224, 69, 0.55), 0 3px 10px rgba(0,0,0,0.4)"
+      : "0 3px 10px rgba(0,0,0,0.38)";
+
+  const textColor = isRed ? "#dc2626" : "#111827";
 
   return (
     <button onClick={onClick} disabled={disabled} style={{
-      width:sz.width, height:sz.height, borderRadius:8, flexShrink:0,
+      width: sz.width, height: sz.height, borderRadius: 8, flexShrink: 0,
       background: bg,
-      border: border,
-      display:"flex", flexDirection:"column", alignItems:"center",
-      justifyContent:"space-between", padding:"5px",
+      border,
+      display: "flex", flexDirection: "column", alignItems: "center",
+      justifyContent: "space-between", padding: "4px 5px",
       boxShadow: shadow,
-      transform: selected ? "translateY(-12px)" : disabled ? "none" : "translateY(0)",
-      opacity: disabled ? 0.3 : 1,
+      transform: selected ? "translateY(-10px)" : disabled ? "none" : "translateY(0)",
+      opacity: disabled ? 0.38 : 1,
       cursor: disabled ? "not-allowed" : "pointer",
-      transition:"all 0.15s", position:"relative",
+      transition: "all 0.15s", position: "relative",
     }}>
-      <span style={{ fontSize:sz.rankSize, fontWeight:700, alignSelf:"flex-start",
-        color: isRed ? "#c0392b" : "#111", lineHeight:1 }}>{card.rank}</span>
-      <span style={{ fontSize:sz.suitSize, color: isRed ? "#c0392b" : "#111",
-        lineHeight:1 }}>{card.suit}</span>
-      <span style={{ fontSize:sz.rankSize, fontWeight:700, alignSelf:"flex-end",
-        color: isRed ? "#c0392b" : "#111", lineHeight:1,
-        transform:"rotate(180deg)" }}>{card.rank}</span>
+      <div style={{
+        display: "flex", flexDirection: "column", alignItems: "center",
+        alignSelf: "flex-start", lineHeight: 0.95,
+      }}>
+        <span style={{ fontSize: sz.rankSize, fontWeight: 800, color: textColor }}>{card.rank}</span>
+        <span style={{ fontSize: sz.miniSuitSize, color: textColor }}>{card.suit}</span>
+      </div>
+      <span style={{ fontSize: sz.suitSize, color: textColor, lineHeight: 1 }}>{card.suit}</span>
+      <span style={{
+        fontSize: sz.rankSize - 2, fontWeight: 700, alignSelf: "flex-end",
+        color: textColor, lineHeight: 1, transform: "rotate(180deg)", opacity: 0.85,
+      }}>{card.rank}</span>
     </button>
   );
 }

@@ -108,13 +108,12 @@ function PlayerSeat({ name, angle, isMe, isCurrentTurn, turnSecondsLeft, cardCou
   const RAD  = Math.PI / 180;
   const rx = tableRx + seatOffX;
   const ry = tableRy + seatOffY;
-  // +90° puts angle 0 ("You") at the BOTTOM of the oval table, partner at TOP, opponents LEFT & RIGHT
   const x = Math.cos((angle + 90) * RAD) * rx;
   const y = Math.sin((angle + 90) * RAD) * ry;
 
   return (
-    <div className={`pseat${isMe?" pseat-me":""}${isCurrentTurn?" pseat-active":""}`}
-      style={{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}>
+    <div className={`pseat${isMe ? " pseat-me pseat-me-corner" : ""}${isCurrentTurn ? " pseat-active" : ""}`}
+      style={isMe ? undefined : { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}>
       <div className="pseat-avatar">
         <Avatar name={name} />
         {isMe && <span className="pseat-vip">YOU</span>}
@@ -164,6 +163,7 @@ function ChatPanel({ messages, chatMsg, setChatMsg, onSend, chatRef }) {
 export default function Game({ session, playerNames, initialBotIds = [], onGameOver, onGoHome }) {
   const [gs, setGs]                         = useState(null);
   const [selected, setSelected]             = useState(null);
+  const [namesMap, setNamesMap]             = useState(() => playerNames || {});
   const [event, setEvent]                   = useState(null);
   const [paused, setPaused]                 = useState(null);
   const [chatMsg, setChatMsg]               = useState("");
@@ -260,13 +260,41 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   };
 
   useEffect(() => {
-    socket.on("game_state",          s  => { setGs(s); setPaused(null); });
-    socket.on("game_event",          ev => { setEvent(ev); setTimeout(() => setEvent(null), 2800); });
-    socket.on("hukum_triggered",     ev => showHukumOverlay(ev.hukumCard, ev.nextPlayerName||ev.playerName, ev.hukumSuit));
-    socket.on("lobby_state",         data => {
+    if (playerNames && Object.keys(playerNames).length) {
+      setNamesMap(prev => ({ ...prev, ...playerNames }));
+    }
+  }, [playerNames]);
+
+  useEffect(() => {
+    socket.on("game_state", s => {
+      setGs(s);
+      setPaused(null);
+      if (s?.playerNames) {
+        setNamesMap(prev => ({ ...prev, ...s.playerNames }));
+      }
+    });
+    socket.on("game_event", ev => {
+      setEvent(ev);
+      if (ev?.playerNames) {
+        setNamesMap(prev => ({ ...prev, ...ev.playerNames }));
+      }
+      setTimeout(() => setEvent(null), 2800);
+    });
+    socket.on("hukum_triggered", ev => {
+      if (ev?.playerNames) {
+        setNamesMap(prev => ({ ...prev, ...ev.playerNames }));
+      }
+      showHukumOverlay(ev.hukumCard, ev.nextPlayerName||ev.playerName, ev.hukumSuit);
+    });
+    socket.on("lobby_state", data => {
       const b = {};
-      (data.players || []).forEach(p => { if (p.isBot) b[p.id] = true; });
+      const nMap = {};
+      (data.players || []).forEach(p => {
+        if (p.isBot) b[p.id] = true;
+        if (p.id && p.name) nMap[p.id] = p.name;
+      });
       setBots(b);
+      if (Object.keys(nMap).length) setNamesMap(prev => ({ ...prev, ...nMap }));
     });
     socket.on("game_paused",         d  => setPaused(d.message));
     socket.on("player_disconnected", d  => setPaused(`Waiting for ${d.playerName} to reconnect...`));
@@ -280,8 +308,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       setChatMessages(prev => [...prev.slice(-99), msg]);
       setChatOpen(prev => { if (!prev) setUnread(true); return prev; });
     });
-    // Request latest game state immediately so screen never hangs on "Loading game..."
+    // Request latest game state & lobby state immediately so names never show "?"
     socket.emit("request_game_state", { roomCode: session.roomCode });
+    socket.emit("request_lobby_state", { roomCode: session.roomCode });
     return () => {
       ["game_state","game_event","hukum_triggered","game_paused",
        "player_disconnected","player_reconnected","game_over","chat_message","lobby_state"]
@@ -333,7 +362,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const myHand          = gs.myHand || [];
   const sortedHand      = sortHand(myHand, "suit", gs.hukumSuit);
   const legal           = isMyTurn ? getLegalCards(myHand, gs.currentTrick, gs.hukumRevealed, gs.hukumSuit, gs.hukumJustRevealed) : [];
-  const currentTurnName = playerNames?.[gs.currentTurn] || "...";
+  const getPlayerName   = pid => namesMap?.[pid] || (pid === session.playerId ? session.name : "Player");
+  const currentTurnName = getPlayerName(gs.currentTurn);
   const sequence        = gs.sequence || [];
   const n               = gs.n || 4;
   const wonCards        = gs.wonCards || { A:[], B:[] };
@@ -344,42 +374,38 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobile         = vw <= 680;
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
-  // Oval poker table dimensions (wide stadium shape, centered)
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.54, 370) : isMobile ? Math.min(vw - 90, 320) : Math.min(vw - 260, 620);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.34, 132) : isMobile ? 165 : Math.min(vh * 0.36, 260);
+  // Oval poker table dimensions — big & centered like Image 2
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.62, 460) : isMobile ? Math.min(vw - 80, 340) : Math.min(vw - 200, 680);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.42, 165) : isMobile ? 165 : Math.min(vh * 0.44, 300);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
-  const SEAT_OFF_X       = isLandscape ? 42 : isMobile ? 38 : 68;
-  const SEAT_OFF_Y       = isLandscape ? 19 : isMobile ? 30 : 42;
+  const SEAT_OFF_X       = isLandscape ? 42 : isMobile ? 36 : 64;
+  const SEAT_OFF_Y       = isLandscape ? 16 : isMobile ? 28 : 34;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
-  // Hand UI (always sorted By Suit, no filter buttons)
+  // Hand UI (always sorted By Suit, compact & never cut off at bottom)
   const handUI = !isSpectator && (
-    <>
-      <div className="hand-header-row">
-        <div className="hand-title">
-          {isMyTurn ? "Your Turn — Pick a Card" : "Your Hand"}
-          <span className="hand-count">{myHand.length} cards</span>
+    <div className="hand-dock-inner">
+      {isMyTurn && selected && (
+        <div className="floating-play-row">
+          <button className="play-btn" onClick={playCard}>
+            Play {selected.rank}{selected.suit}
+          </button>
         </div>
-      </div>
+      )}
       <div className="hand-cards-row">
-        {sortedHand.map((card, idx) => {
+        {sortedHand.map((card) => {
           const isCardDisabled = !isMyTurn || !legal.find(c => c.id === card.id);
           const isDragging = dragCard?.id === card.id;
           const dy = isDragging ? dragCard.deltaY : 0;
-          const readyToPlay = isDragging && dy <= -42;
-          const mid = (sortedHand.length - 1) / 2;
-          const fanAngle = sortedHand.length > 1 ? (idx - mid) * Math.min(1.6, 14 / sortedHand.length) : 0;
-          const fanLift = Math.abs(idx - mid) * 1.2;
+          const readyToPlay = isDragging && dy <= -40;
 
           return (
             <div key={card.id}
-              className={`hand-card-slide-wrap${readyToPlay ? " slide-ready" : ""}`}
+              className={`hand-card-slide-wrap${readyToPlay ? " slide-ready" : ""}${sortedHand.length > 8 ? " dense" : ""}`}
               style={{
-                transform: dy < 0
-                  ? `translateY(${dy}px) scale(${readyToPlay ? 1.06 : 1.02})`
-                  : `translateY(${fanLift}px) rotate(${fanAngle}deg)`,
-                transition: isDragging ? "none" : "transform 0.18s ease",
+                transform: dy < 0 ? `translateY(${dy}px) scale(${readyToPlay ? 1.06 : 1.02})` : undefined,
+                transition: isDragging ? "none" : "transform 0.16s ease",
               }}
               onPointerDown={e => {
                 if (isCardDisabled) return;
@@ -391,13 +417,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 const nextDy = e.clientY - dragCard.startY;
                 if (nextDy < -6 && Math.abs(nextDy) > Math.abs(dx)) {
                   setDragCard(prev => prev && prev.id === card.id
-                    ? { ...prev, deltaY: Math.max(-75, nextDy) }
+                    ? { ...prev, deltaY: Math.max(-70, nextDy) }
                     : prev);
                 }
               }}
               onPointerUp={() => {
                 if (!dragCard || dragCard.id !== card.id) return;
-                if (dragCard.deltaY <= -42 && !isCardDisabled) {
+                if (dragCard.deltaY <= -40 && !isCardDisabled) {
                   playSpecificCard(card);
                 }
                 setDragCard(null);
@@ -407,30 +433,15 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 selected={selected?.id === card.id}
                 disabled={isCardDisabled}
                 isTrump={Boolean(gs.hukumRevealed && gs.hukumSuit && card.suit === gs.hukumSuit)}
-                onClick={() => setSelected(selected?.id === card.id ? null : card)} />
+                onClick={() => {
+                  if (selected?.id === card.id) playSpecificCard(card);
+                  else setSelected(card);
+                }} />
             </div>
           );
         })}
       </div>
-      <div className="hand-action-row">
-        {isMyTurn && selected ? (
-          <button className="play-btn" onClick={playCard}>
-            Play {selected.rank}{selected.suit}
-          </button>
-        ) : isMyTurn ? (
-          <div className="wait-turn" style={{ color: "var(--accent)" }}>
-            Tap or slide a card up to play {turnSecondsLeft !== null ? `(${turnSecondsLeft}s)` : ""}
-          </div>
-        ) : (
-          <div className="wait-turn-pill">
-            <span>Waiting for <strong>{currentTurnName}</strong>{turnSecondsLeft !== null ? ` · ${turnSecondsLeft}s` : ""}</span>
-            <span className="wait-progress-track">
-              <span className="wait-progress-fill" />
-            </span>
-          </div>
-        )}
-      </div>
-    </>
+    </div>
   );
 
   return (
@@ -494,6 +505,18 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
             aria-label={speakerMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}>
             {speakerMuted ? "🔇" : "🔊"}
           </button>
+          <button
+            className={`topbar-icon-btn voice-topbar-btn${voiceActive ? (micMuted ? " muted" : " active") : ""}`}
+            onClick={toggleMic}
+            title={!voiceActive ? "Join Voice Chat" : micMuted ? "Unmute Mic" : "Mute Mic"}
+            aria-label="Voice Chat Mic">
+            <span>{!voiceActive ? "🎙️" : micMuted ? "🔇" : "🎙️"}</span>
+          </button>
+          {voiceActive && (
+            <button className="topbar-icon-btn voice-leave-btn" onClick={leaveVoice} title="Leave Voice Chat" aria-label="Leave Voice Chat">
+              ✕
+            </button>
+          )}
         </div>
 
         <div className="topbar-center-group">
@@ -519,6 +542,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
             aria-label="Rotate Screen">
             ↻
           </button>
+          <button
+            className={`topbar-icon-btn chat-topbar-btn${unread ? " has-unread" : ""}`}
+            onClick={openChat}
+            title="Open Chat"
+            aria-label="Chat">
+            💬{unread && <span className="fab-dot" />}
+          </button>
         </div>
       </div>
 
@@ -529,14 +559,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       {/* ── GAME BODY ── */}
       <div className="game-body">
 
-        {/* LEFT/CENTER: won piles (top) + round table (middle) + your hand (bottom — your side) */}
+        {/* MAIN STAGE: oval table (center) + your seat (bottom-left) + your hand (bottom-center) */}
         <div className="game-center-col">
-
-          {/* Won piles — clean bar above the table */}
-          <div className="wonpiles-row">
-            <WonPile cards={wonCards.A} teamLabel="TEAM A" teamColor="var(--blue)" variant="a" prefix="A" n={n} />
-            <WonPile cards={wonCards.B} teamLabel="TEAM B" teamColor="var(--accent)" variant="b" prefix="B" n={n} />
-          </div>
 
           {/* Event / Win announcement outside the table */}
           {event && <div className="game-event-pill">{formatEvent(event)}</div>}
@@ -602,73 +626,51 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
               </div>
             </div>
 
-            {/* Players around the oval table */}
-            {sequence.map((pid, seqIdx) => (
-              <PlayerSeat key={pid}
-                name={playerNames?.[pid]||"?"} angle={angleFor(seqIdx)}
-                isMe={pid===session.playerId} isCurrentTurn={gs.currentTurn===pid}
-                turnSecondsLeft={gs.currentTurn===pid ? turnSecondsLeft : null}
-                cardCount={pid===session.playerId ? myHand.length : (gs.handSizes?.[pid]??0)}
-                isHukumHolder={pid===session.playerId && gs.isHukumHolder}
-                hukumRevealed={gs.hukumRevealed}
-                tableRx={TABLE_RX} tableRy={TABLE_RY}
-                seatOffX={SEAT_OFF_X} seatOffY={SEAT_OFF_Y}
-                isSpectator={isSpectator}
-                isBot={bots[pid]} />
-            ))}
+            {/* Opponents around the oval table */}
+            {sequence.filter(pid => pid !== session.playerId).map((pid) => {
+              const seqIdx = sequence.indexOf(pid);
+              return (
+                <PlayerSeat key={pid}
+                  name={getPlayerName(pid)} angle={angleFor(seqIdx)}
+                  isMe={false} isCurrentTurn={gs.currentTurn===pid}
+                  turnSecondsLeft={gs.currentTurn===pid ? turnSecondsLeft : null}
+                  cardCount={gs.handSizes?.[pid]??0}
+                  isHukumHolder={false}
+                  hukumRevealed={gs.hukumRevealed}
+                  tableRx={TABLE_RX} tableRy={TABLE_RY}
+                  seatOffX={SEAT_OFF_X} seatOffY={SEAT_OFF_Y}
+                  isSpectator={isSpectator}
+                  isBot={bots[pid]} />
+              );
+            })}
           </div>
 
-          {/* Your hand directly below the table on desktop (your own side!) */}
+          {/* Your seat docked in bottom-left corner (frees bottom-center for cards) */}
+          {!isSpectator && (
+            <PlayerSeat
+              name={getPlayerName(session.playerId)} angle={0}
+              isMe={true} isCurrentTurn={gs.currentTurn===session.playerId}
+              turnSecondsLeft={gs.currentTurn===session.playerId ? turnSecondsLeft : null}
+              cardCount={myHand.length}
+              isHukumHolder={gs.isHukumHolder}
+              hukumRevealed={gs.hukumRevealed}
+              tableRx={TABLE_RX} tableRy={TABLE_RY}
+              seatOffX={SEAT_OFF_X} seatOffY={SEAT_OFF_Y}
+              isSpectator={false}
+              isBot={false} />
+          )}
+
+          {/* Your hand at bottom-center — full height, scrollable, zero bottom clip */}
           {isSpectator
-            ? <div className="desktop-hand-panel spectator-note">👁 Watching as {session.name}</div>
-            : <div className="desktop-hand-panel">{handUI}</div>
+            ? <div className="bottom-hand-dock spectator-note">👁 Watching as {session.name}</div>
+            : <div className="bottom-hand-dock">{handUI}</div>
           }
 
         </div>
 
-        {/* RIGHT: chat panel only (desktop only, hidden on mobile) */}
-        <div className="game-right-col">
-          <div className="desktop-chat-panel">
-            <div className="chat-panel-title">Chat</div>
-            <ChatPanel messages={chatMessages} chatMsg={chatMsg}
-              setChatMsg={setChatMsg} onSend={sendChat} chatRef={chatRef} />
-          </div>
-        </div>
-
       </div>
 
-      {/* ── MOBILE BOTTOM: hand panel (hidden on desktop) ── */}
-      {!isSpectator && (
-        <div className="mobile-hand-bar">
-          {handUI}
-        </div>
-      )}
-
-      {/* ── MOBILE VOICE MIC FAB (bottom-left, matching screenshot) ── */}
-      <div className="voice-fab-group">
-        <button
-          className={`voice-mic-fab${voiceActive ? (micMuted ? " muted" : " active") : ""}`}
-          onClick={toggleMic}
-          title={!voiceActive ? "Join Voice Chat" : micMuted ? "Unmute Mic" : "Mute Mic"}
-          aria-label="Voice Chat Mic">
-          <span>{!voiceActive ? "🎙️" : micMuted ? "🔇" : "🎙️"}</span>
-          <span className="voice-mic-label">
-            {!voiceActive ? "Voice" : micMuted ? "Muted" : `Live${voicePeers.length ? ` (${voicePeers.length + 1})` : ""}`}
-          </span>
-        </button>
-        {voiceActive && (
-          <button className="voice-leave-fab" onClick={leaveVoice} title="Leave Voice Chat" aria-label="Leave Voice Chat">
-            ✕
-          </button>
-        )}
-      </div>
       {voiceError && <div className="rotate-toast">🎙️ {voiceError}</div>}
-
-      {/* ── MOBILE CHAT BUTTON (floating, hidden on desktop) ── */}
-      <button className={`mobile-chat-fab${unread?" fab-unread":""}`}
-        onClick={openChat} aria-label="Chat">
-        💬{unread && <span className="fab-dot" />}
-      </button>
 
       {/* ── MOBILE PORTRAIT ROTATION GATE (only after game starts) ── */}
       {mustRotateToPlay && (
