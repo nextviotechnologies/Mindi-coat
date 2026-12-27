@@ -58,7 +58,7 @@ function makePlayerId(provided) {
 function generateCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code;
-  do { code = Array.from({length:5}, () => chars[Math.floor(Math.random()*chars.length)]).join(""); }
+  do { code = Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join(""); }
   while (rooms[code]);
   return code;
 }
@@ -378,7 +378,7 @@ io.on("connection", (socket) => {
     if (d && d < minDecks) return socket.emit("error", `Min decks for ${effectiveN} players is ${minDecks}`);
 
     if (n) room.playerLimit = n;
-    if (d) room.numDecks   = d;
+    if (d) room.numDecks = d;
 
     // If player limit was lowered below current count, evict excess non-leaders
     const playerIds = Object.keys(room.players);
@@ -406,20 +406,20 @@ io.on("connection", (socket) => {
     const code = roomCode.trim().toUpperCase();
     const room = rooms[code];
     if (!room) return socket.emit("error", "Room not found");
-    
+
     if (room.players[uid]) {
       // Reconnet
       room.players[uid].socketId = socket.id;
       room.players[uid].connected = true;
       room.players[uid].name = name.trim(); // Update name just in case
       if (room.phase === "playing" && room.players[uid].isBot) {
-         room.players[uid].isBot = false;
-         io.to(code).emit("chat_message", addChatMessage(code, "System", `${name.trim()} returned and took control from the bot.`));
+        room.players[uid].isBot = false;
+        io.to(code).emit("chat_message", addChatMessage(code, "System", `${name.trim()} returned and took control from the bot.`));
       }
     } else {
       if (room.phase !== "lobby") return socket.emit("error", "Game already started");
       if (Object.keys(room.players).length >= room.playerLimit) return socket.emit("error", "Room is full");
-      
+
       room.players[uid] = {
         id: uid, name: name.trim(),
         socketId: socket.id,
@@ -432,7 +432,7 @@ io.on("connection", (socket) => {
     socket.join(code);
     socket.emit("room_joined", { roomCode: code, playerId: uid, isLeader: room.players[uid].isLeader });
     broadcastLobby(code);
-    
+
     if (room.phase === "playing" && room.game) {
       socket.emit("game_state", sanitizeForPlayer(room.game, uid));
       broadcastGameState(code);
@@ -473,12 +473,12 @@ io.on("connection", (socket) => {
     const player = room.players[uid];
     if (!player) return socket.emit("error", "Player not found");
 
-    player.socketId  = socket.id;
+    player.socketId = socket.id;
     player.connected = true;
 
     if (player.isBot) {
-        player.isBot = false;
-        io.to(code).emit("chat_message", addChatMessage(code, "System", `${player.name} returned and took control from the bot.`));
+      player.isBot = false;
+      io.to(code).emit("chat_message", addChatMessage(code, "System", `${player.name} returned and took control from the bot.`));
     }
 
     // Auto-resume if paused (though we use bots now, we might leave paused logic for backwards compatibility if needed, but we can clear it)
@@ -533,22 +533,22 @@ io.on("connection", (socket) => {
       delete room.voicePeers[socket.id];
       io.to(roomCode).emit("voice_peer_left", { socketId: socket.id });
     }
-    
+
     if (room.phase === "lobby") {
-        delete room.players[uid];
-        room.teamA = room.teamA.filter(id => id !== uid);
-        room.teamB = room.teamB.filter(id => id !== uid);
-        addChatMessage(roomCode, "System", `${player.name} left the room.`);
-        broadcastLobby(roomCode);
+      delete room.players[uid];
+      room.teamA = room.teamA.filter(id => id !== uid);
+      room.teamB = room.teamB.filter(id => id !== uid);
+      addChatMessage(roomCode, "System", `${player.name} left the room.`);
+      broadcastLobby(roomCode);
     } else {
-        // Mid-game leave -> Bot
-        player.isBot = true;
-        player.socketId = null;
-        player.connected = false;
-        addChatMessage(roomCode, "System", `${player.name} left. A Bot will play for them.`);
-        broadcastGameState(roomCode);
-        broadcastLobby(roomCode);
-        playBotTurn(roomCode);
+      // Mid-game leave -> Bot
+      player.isBot = true;
+      player.socketId = null;
+      player.connected = false;
+      addChatMessage(roomCode, "System", `${player.name} left. A Bot will play for them.`);
+      broadcastGameState(roomCode);
+      broadcastLobby(roomCode);
+      playBotTurn(roomCode);
     }
   });
 
@@ -578,111 +578,111 @@ io.on("connection", (socket) => {
     room.teamB = teamB;
 
     Object.keys(room.players).forEach(pid => {
-      if (teamA.includes(pid))      room.players[pid].team = "A";
+      if (teamA.includes(pid)) room.players[pid].team = "A";
       else if (teamB.includes(pid)) room.players[pid].team = "B";
-      else                          room.players[pid].team = null;
+      else room.players[pid].team = null;
     });
 
     broadcastLobby(roomCode);
   });
 
-function startGameForRoom(roomCode) {
-  const room = getRoom(roomCode);
-  if (!room || room.phase !== "lobby") return false;
+  function startGameForRoom(roomCode) {
+    const room = getRoom(roomCode);
+    if (!room || room.phase !== "lobby") return false;
 
-  if (room.matchmakingTimer) {
-    clearTimeout(room.matchmakingTimer);
-    room.matchmakingTimer = null;
-  }
-
-  const slotsPerTeam = Math.floor(room.playerLimit / 2);
-
-  // If any existing player disconnected before start, let a bot play for them
-  Object.values(room.players).forEach(p => {
-    if (!p.connected) p.isBot = true;
-  });
-
-  // Keep only valid player IDs in team arrays
-  room.teamA = room.teamA.filter(id => room.players[id]);
-  room.teamB = room.teamB.filter(id => room.players[id]);
-
-  // Auto-assign any unassigned existing players into the smaller team
-  Object.keys(room.players).forEach(pid => {
-    if (!room.teamA.includes(pid) && !room.teamB.includes(pid)) {
-      if (room.teamA.length <= room.teamB.length && room.teamA.length < slotsPerTeam) {
-        room.teamA.push(pid);
-        room.players[pid].team = "A";
-      } else {
-        room.teamB.push(pid);
-        room.players[pid].team = "B";
-      }
+    if (room.matchmakingTimer) {
+      clearTimeout(room.matchmakingTimer);
+      room.matchmakingTimer = null;
     }
-  });
 
-  // Keep teams balanced even if host manually overfilled one team
-  while (room.teamA.length > slotsPerTeam) {
-    const moved = room.teamA.pop();
-    room.teamB.push(moved);
-    room.players[moved].team = "B";
-  }
-  while (room.teamB.length > slotsPerTeam) {
-    const moved = room.teamB.pop();
-    room.teamA.push(moved);
-    room.players[moved].team = "A";
-  }
+    const slotsPerTeam = Math.floor(room.playerLimit / 2);
 
-  // Fill any missing slots with auto-playing players using random names
-  const usedNames = new Set(Object.values(room.players).map(p => (p.name || "").toLowerCase()));
-  let botNum = 1;
-  while (room.teamA.length < slotsPerTeam || room.teamB.length < slotsPerTeam) {
-    const botId = `bot_${Date.now()}_${botNum}`;
-    const team = room.teamA.length <= room.teamB.length ? "A" : "B";
-    room.players[botId] = {
-      id: botId,
-      name: pickRandomName(usedNames),
-      socketId: null,
-      team,
-      connected: true,
-      isLeader: false,
-      isBot: true,
-    };
-    if (team === "A") room.teamA.push(botId);
-    else room.teamB.push(botId);
-    botNum++;
-  }
+    // If any existing player disconnected before start, let a bot play for them
+    Object.values(room.players).forEach(p => {
+      if (!p.connected) p.isBot = true;
+    });
 
-  if (room.teamA.length !== room.teamB.length) return false;
+    // Keep only valid player IDs in team arrays
+    room.teamA = room.teamA.filter(id => room.players[id]);
+    room.teamB = room.teamB.filter(id => room.players[id]);
 
-  const playerNames = Object.fromEntries(
-    Object.values(room.players).map(p => [p.id, p.name])
-  );
-  const botIds = Object.values(room.players).filter(p => p.isBot).map(p => p.id);
+    // Auto-assign any unassigned existing players into the smaller team
+    Object.keys(room.players).forEach(pid => {
+      if (!room.teamA.includes(pid) && !room.teamB.includes(pid)) {
+        if (room.teamA.length <= room.teamB.length && room.teamA.length < slotsPerTeam) {
+          room.teamA.push(pid);
+          room.players[pid].team = "A";
+        } else {
+          room.teamB.push(pid);
+          room.players[pid].team = "B";
+        }
+      }
+    });
 
-  room.game = initGame(room.teamA, room.teamB, room.numDecks);
-  room.phase = "playing";
+    // Keep teams balanced even if host manually overfilled one team
+    while (room.teamA.length > slotsPerTeam) {
+      const moved = room.teamA.pop();
+      room.teamB.push(moved);
+      room.players[moved].team = "B";
+    }
+    while (room.teamB.length > slotsPerTeam) {
+      const moved = room.teamB.pop();
+      room.teamA.push(moved);
+      room.players[moved].team = "A";
+    }
 
-  broadcastLobby(roomCode);
+    // Fill any missing slots with auto-playing players using random names
+    const usedNames = new Set(Object.values(room.players).map(p => (p.name || "").toLowerCase()));
+    let botNum = 1;
+    while (room.teamA.length < slotsPerTeam || room.teamB.length < slotsPerTeam) {
+      const botId = `bot_${Date.now()}_${botNum}`;
+      const team = room.teamA.length <= room.teamB.length ? "A" : "B";
+      room.players[botId] = {
+        id: botId,
+        name: pickRandomName(usedNames),
+        socketId: null,
+        team,
+        connected: true,
+        isLeader: false,
+        isBot: true,
+      };
+      if (team === "A") room.teamA.push(botId);
+      else room.teamB.push(botId);
+      botNum++;
+    }
 
-  io.to(roomCode).emit("game_started", {
-    playerNames,
-    botIds,
-    teamNames: getTeamNames(room),
-    hukumHolderName: room.players[room.game.hukumHolderId]?.name,
-    removedCards: room.game.removedCards,
-  });
+    if (room.teamA.length !== room.teamB.length) return false;
 
-  broadcastGameState(roomCode);
+    const playerNames = Object.fromEntries(
+      Object.values(room.players).map(p => [p.id, p.name])
+    );
+    const botIds = Object.values(room.players).filter(p => p.isBot).map(p => p.id);
 
-  // Give clients 4s for shuffle + 5-4-4 dealing animation before starting the first 7s turn timer
-  room.turnDeadline = null;
-  setTimeout(() => {
-    const fresh = getRoom(roomCode);
-    if (!fresh || !fresh.game || fresh.phase !== "playing") return;
-    scheduleTurnTimer(roomCode);
+    room.game = initGame(room.teamA, room.teamB, room.numDecks);
+    room.phase = "playing";
+
+    broadcastLobby(roomCode);
+
+    io.to(roomCode).emit("game_started", {
+      playerNames,
+      botIds,
+      teamNames: getTeamNames(room),
+      hukumHolderName: room.players[room.game.hukumHolderId]?.name,
+      removedCards: room.game.removedCards,
+    });
+
     broadcastGameState(roomCode);
-  }, DEAL_ANIMATION_MS);
-  return true;
-}
+
+    // Give clients 4s for shuffle + 5-4-4 dealing animation before starting the first 7s turn timer
+    room.turnDeadline = null;
+    setTimeout(() => {
+      const fresh = getRoom(roomCode);
+      if (!fresh || !fresh.game || fresh.phase !== "playing") return;
+      scheduleTurnTimer(roomCode);
+      broadcastGameState(roomCode);
+    }, DEAL_ANIMATION_MS);
+    return true;
+  }
 
   // ── START GAME ───────────────────────────────────────────────
   socket.on("start_game", ({ roomCode }) => {
@@ -888,29 +888,51 @@ function startGameForRoom(roomCode) {
     });
   });
 
-  // ── PLAY AGAIN ───────────────────────────────────────────────
+  // ── PLAY AGAIN (keep exact same teams; any left player stays as bot with same name) ──
   socket.on("play_again", ({ roomCode }) => {
     const room = getRoom(roomCode);
     if (!room) return;
 
     const player = Object.values(room.players).find(p => p.socketId === socket.id);
-    if (!player?.isLeader) return socket.emit("error", "Only leader can restart");
+    if (!player) return socket.emit("error", "Player not found");
 
-    room.game = null;
-    room.phase = "lobby";
-    room.teamA = [];
-    room.teamB = [];
-    Object.keys(room.players).forEach(pid => {
-      if (pid.startsWith("bot_")) {
-        delete room.players[pid];
-      } else {
-        room.players[pid].team = null;
-        if (room.players[pid].isBot) room.players[pid].isBot = false; // bots become humans waiting on reconnect, or stay disconnected
+    clearTurnTimer(room);
+    clearTrickDisplayTimer(room);
+
+    // Ensure any disconnected/left player plays as a bot keeping their exact same name
+    Object.values(room.players).forEach(p => {
+      if (!p.connected || !p.socketId) {
+        p.isBot = true;
       }
     });
 
-    io.to(roomCode).emit("return_to_lobby");
-    broadcastLobby(roomCode);
+    room.game = null;
+    room.phase = "lobby";
+
+    const started = startGameForRoom(roomCode);
+    if (!started) {
+      io.to(roomCode).emit("return_to_lobby");
+      broadcastLobby(roomCode);
+    }
+  });
+
+  // ── TABLE EMOJI REACTION (7-8 flying emojis) ─────────────────
+  const REACTION_POOL = ["😂", "🔥", "👏", "🎉", "🃏", "❤️", "😎", "🤩", "🥳", "💥"];
+  socket.on("send_reaction", ({ roomCode }) => {
+    const room = getRoom(roomCode);
+    if (!room) return;
+    const player = Object.values(room.players).find(p => p.socketId === socket.id);
+    const senderName = player?.name || room.spectators[socket.id]?.name || "Player";
+    const count = 8;
+    const emojis = Array.from({ length: count }, () =>
+      REACTION_POOL[Math.floor(Math.random() * REACTION_POOL.length)]
+    );
+    io.to(roomCode).emit("table_reaction", {
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      senderId: player?.id || null,
+      senderName,
+      emojis,
+    });
   });
 
   // ── END ROOM (leader dissolves the room entirely) ────────────
@@ -1003,7 +1025,7 @@ function startGameForRoom(roomCode) {
       for (const player of Object.values(room.players)) {
         if (player.socketId === socket.id) {
           player.connected = false;
-          player.socketId  = null;
+          player.socketId = null;
 
           if (room.phase === "playing") {
             player.isBot = true;

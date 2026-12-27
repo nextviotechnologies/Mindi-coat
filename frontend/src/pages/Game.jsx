@@ -203,6 +203,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [turnSecondsLeft, setTurnSecondsLeft] = useState(null);
   const [dealStage, setDealStage]             = useState(null); // "shuffle" | "deal5" | "deal4a" | "deal4b" | null
   const [tenPreview, setTenPreview]           = useState(null); // { cards, winTeam, winnerName, isMyWin }
+  const [reactions, setReactions]             = useState([]); // [{ id, emojis }]
   const chatRef         = useRef();
   const countdownRef    = useRef();
   const gsRef           = useRef(null);
@@ -420,12 +421,18 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       setChatMessages(prev => [...prev.slice(-99), msg]);
       setChatOpen(prev => { if (!prev) setUnread(true); return prev; });
     });
+    socket.on("table_reaction", rx => {
+      setReactions(prev => [...prev, rx]);
+      setTimeout(() => {
+        setReactions(prev => prev.filter(item => item.id !== rx.id));
+      }, 2400);
+    });
     // Request latest game state & lobby state immediately so names never show "?"
     socket.emit("request_game_state", { roomCode: session.roomCode });
     socket.emit("request_lobby_state", { roomCode: session.roomCode });
     return () => {
       ["game_state","game_event","hukum_triggered","game_paused",
-       "player_disconnected","player_reconnected","game_over","chat_message","lobby_state"]
+       "player_disconnected","player_reconnected","game_over","chat_message","lobby_state","table_reaction"]
         .forEach(e => socket.off(e));
       clearInterval(countdownRef.current);
     };
@@ -444,6 +451,10 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const playCard = () => {
     if (!selected) return;
     playSpecificCard(selected);
+  };
+
+  const sendReaction = () => {
+    socket.emit("send_reaction", { roomCode: session.roomCode });
   };
 
   const openChat = () => { setChatOpen(true); setUnread(false); };
@@ -627,6 +638,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
             ✕
           </button>
         )}
+        <button
+          className="topbar-icon-btn emoji-reaction-btn"
+          onClick={sendReaction}
+          title="Send Emoji Reaction"
+          aria-label="Send Emoji Reaction">
+          😄
+        </button>
       </div>
 
       <div className="corner-controls corner-controls-right">
@@ -840,17 +858,35 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         </div>
       )}
 
-      {/* ── MOBILE CHAT DRAWER ── */}
+      {/* ── FLYING EMOJI REACTIONS OVER TABLE ── */}
+      {reactions.length > 0 && (
+        <div className="table-reactions-layer" aria-hidden="true">
+          {reactions.map(rx =>
+            rx.emojis.map((em, idx) => (
+              <span
+                key={`${rx.id}-${idx}`}
+                className="reaction-fly-emoji"
+                style={{
+                  left: `${22 + (idx * 7.5)}%`,
+                  animationDelay: `${idx * 0.08}s`,
+                  "--drift-x": `${((idx % 2 === 0 ? 1 : -1) * (18 + idx * 5))}px`,
+                }}>
+                {em}
+              </span>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* ── SIDE CHAT PANEL (compact on all screens) ── */}
       {chatOpen && (
-        <div className="mobile-chat-backdrop" onClick={() => setChatOpen(false)}>
-          <div className="mobile-chat-drawer" onClick={e => e.stopPropagation()}>
-            <div className="mobile-chat-header">
-              <span>Chat</span>
-              <button className="mobile-chat-close" onClick={() => setChatOpen(false)}>✕</button>
-            </div>
-            <ChatPanel messages={chatMessages} chatMsg={chatMsg}
-              setChatMsg={setChatMsg} onSend={sendChat} chatRef={chatRef} />
+        <div className="side-chat-drawer" onClick={e => e.stopPropagation()}>
+          <div className="mobile-chat-header">
+            <span>Chat</span>
+            <button className="mobile-chat-close" onClick={() => setChatOpen(false)}>✕</button>
           </div>
+          <ChatPanel messages={chatMessages} chatMsg={chatMsg}
+            setChatMsg={setChatMsg} onSend={sendChat} chatRef={chatRef} />
         </div>
       )}
 

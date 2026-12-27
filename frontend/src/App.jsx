@@ -78,12 +78,20 @@ export default function App() {
       setPage("home");
     };
 
+    const onGameStarted = (data) => {
+      setGameResult(null);
+      setGameStartData(data);
+      setPage("game");
+    };
+
     socket.on("return_to_lobby", onReturnToLobby);
     socket.on("room_ended", onRoomEnded);
+    socket.on("game_started", onGameStarted);
 
     return () => {
       socket.off("return_to_lobby", onReturnToLobby);
       socket.off("room_ended", onRoomEnded);
+      socket.off("game_started", onGameStarted);
     };
   }, []);
 
