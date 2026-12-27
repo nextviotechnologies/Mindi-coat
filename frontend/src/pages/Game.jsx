@@ -436,11 +436,11 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   return (
     <div className="game-page">
 
-      {/* ── HUKUM REVEAL OVERLAY ── */}
+      {/* ── TRUMP REVEAL OVERLAY ── */}
       {hukumReveal && (
         <div className="hukum-overlay">
           <div className="hukum-overlay-inner">
-            <div className="hukum-overlay-label">💥 HUKUM REVEALED!</div>
+            <div className="hukum-overlay-label">💥 TRUMP REVEALED!</div>
             <div className="hukum-overlay-by">{hukumReveal.playerName} revealed the trump</div>
             <div className="hukum-overlay-cardwrap">
               <div className="hukum-big-card" style={{ color: SUIT_COLOR[hukumReveal.card?.suit] }}>
@@ -450,7 +450,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
               </div>
             </div>
             <div className="hukum-overlay-suit" style={{ color: SUIT_COLOR[hukumReveal.suit] }}>
-              {hukumReveal.suit} is now HUKUM (Trump)
+              {hukumReveal.suit} is now TRUMP!
             </div>
             <div className="hukum-overlay-countdown">Closing in {hukumCountdown}s...</div>
           </div>
