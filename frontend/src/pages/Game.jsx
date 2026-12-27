@@ -3,6 +3,7 @@ import socket from "../socket";
 import Card from "../components/Card";
 import Avatar from "../components/Avatar";
 import useVoiceChat from "../hooks/useVoiceChat";
+import mobileTableImg from "../assets/mobile-table.jpg";
 import {
   unlockAudio,
   playShuffleSound,
@@ -229,31 +230,12 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   }, [speakerMuted]);
 
   useEffect(() => {
-    const isMobile = isCoarse || Math.min(window.innerWidth, window.innerHeight) <= 680;
-    if (isMobile) {
-      try {
-        if (screen.orientation?.lock) {
-          screen.orientation.lock("landscape").catch(() => {});
-        }
-      } catch {
-        // Ignore if browser restricts orientation lock
-      }
-    }
-
     const onUnlock = () => unlockAudio();
     window.addEventListener("pointerdown", onUnlock, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", onUnlock);
       stopBgMusic();
       dealTimersRef.current.forEach(clearTimeout);
-      try {
-        if (screen.orientation?.unlock) screen.orientation.unlock();
-        if (document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        }
-      } catch {
-        // Ignore
-      }
     };
   }, []);
 
@@ -514,17 +496,18 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isLandscape      = vh <= 520 && vw > vh;
   const isSmall          = vw <= 400;
   const isMobile         = vw <= 680;
-  // Wide oval poker table — same graphic on mobile portrait, landscape & desktop
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.78, 600) : isMobile ? Math.min(vw - 48, 360) : Math.min(vw * 0.78, 860);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.45, 168) : isMobile ? 185 : Math.min(vh * 0.52, 365);
+  const isMobilePortrait = isMobile && !isLandscape;
+  // Mobile portrait uses dedicated vertical table; Laptop/Desktop stays wide horizontal oval
+  const TABLE_W          = isMobilePortrait ? Math.min(vw - 64, 290) : isLandscape ? Math.min(vw * 0.78, 600) : Math.min(vw * 0.78, 860);
+  const TABLE_H          = isMobilePortrait ? Math.min(vh * 0.50, 390) : isLandscape ? Math.min(vh * 0.45, 168) : Math.min(vh * 0.52, 365);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
-  const SEAT_OFF_X       = 0;
-  const SEAT_OFF_Y       = 0;
+  const SEAT_OFF_X       = isMobilePortrait ? 12 : 0;
+  const SEAT_OFF_Y       = isMobilePortrait ? 6 : 0;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click = play, no slide/scroll)
-  const handCardSize = isLandscape ? "xs" : "md";
+  const handCardSize = isMobilePortrait ? (sortedHand.length > 9 ? "xxs" : "xs") : isLandscape ? "xs" : "md";
   const handUI = !isSpectator && (
     <div className="hand-dock-inner">
       <div className="hand-cards-row">
@@ -668,28 +651,40 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         <div className="game-center-col">
 
           {/* Oval Poker Table Scene */}
-          <div className="table-scene oval-scene" style={{ width: TABLE_W + SEAT_OFF_X * 2, height: TABLE_H + SEAT_OFF_Y * 2 }}>
-            {/* Felt oval */}
-            <div className="felt-circle felt-oval"
-              style={{ width: TABLE_W, height: TABLE_H,
-                position:"absolute", top:"50%", left:"50%",
-                transform:"translate(-50%,-50%)", borderRadius:"999px" }}>
-              {/* Inner ornate gold border */}
-              <div className="felt-inner-trim" aria-hidden="true" />
-              {/* Decorative Mandala Watermark */}
-              <div className="felt-mandala" aria-hidden="true">
-                <svg viewBox="0 0 200 200" fill="none" stroke="#f0c96b" strokeWidth="1.1">
-                  <circle cx="100" cy="100" r="88" strokeDasharray="4 4" />
-                  <circle cx="100" cy="100" r="68" />
-                  <circle cx="100" cy="100" r="44" strokeDasharray="3 3" />
-                  <circle cx="100" cy="100" r="22" />
-                  {[0, 30, 60, 90, 120, 150].map(deg => (
-                    <g key={deg} transform={`rotate(${deg} 100 100)`}>
-                      <ellipse cx="100" cy="100" rx="18" ry="74" />
-                    </g>
-                  ))}
-                </svg>
-              </div>
+          <div className={`table-scene oval-scene${isMobilePortrait ? " mobile-vertical-scene" : ""}`}
+            style={{ width: TABLE_W + SEAT_OFF_X * 2, height: TABLE_H + SEAT_OFF_Y * 2 }}>
+            {/* Felt oval (vertical luxury table image on mobile portrait; wide felt oval on desktop) */}
+            <div className={`felt-circle felt-oval${isMobilePortrait ? " mobile-vertical-felt" : ""}`}
+              style={{
+                width: TABLE_W,
+                height: TABLE_H,
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                transform: "translate(-50%,-50%)",
+                borderRadius: "999px",
+                ...(isMobilePortrait ? { backgroundImage: `url(${mobileTableImg})` } : {}),
+              }}>
+              {!isMobilePortrait && (
+                <>
+                  {/* Inner ornate gold border */}
+                  <div className="felt-inner-trim" aria-hidden="true" />
+                  {/* Decorative Mandala Watermark */}
+                  <div className="felt-mandala" aria-hidden="true">
+                    <svg viewBox="0 0 200 200" fill="none" stroke="#f0c96b" strokeWidth="1.1">
+                      <circle cx="100" cy="100" r="88" strokeDasharray="4 4" />
+                      <circle cx="100" cy="100" r="68" />
+                      <circle cx="100" cy="100" r="44" strokeDasharray="3 3" />
+                      <circle cx="100" cy="100" r="22" />
+                      {[0, 30, 60, 90, 120, 150].map(deg => (
+                        <g key={deg} transform={`rotate(${deg} 100 100)`}>
+                          <ellipse cx="100" cy="100" rx="18" ry="74" />
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                </>
+              )}
               <div className="trick-center">
                 {dealStage ? (
                   <div className="shuffle-anim-box">
