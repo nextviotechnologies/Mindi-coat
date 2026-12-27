@@ -163,7 +163,6 @@ function ChatPanel({ messages, chatMsg, setChatMsg, onSend, chatRef }) {
 // ── MAIN GAME ─────────────────────────────────────────────────
 export default function Game({ session, playerNames, initialBotIds = [], onGameOver, onGoHome }) {
   const [gs, setGs]                         = useState(null);
-  const [sortMode, setSortMode]             = useState("deal");
   const [selected, setSelected]             = useState(null);
   const [event, setEvent]                   = useState(null);
   const [paused, setPaused]                 = useState(null);
@@ -332,7 +331,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isSpectator     = session.role === "spectator";
   const isMyTurn        = !isSpectator && gs.currentTurn === session.playerId;
   const myHand          = gs.myHand || [];
-  const sortedHand      = sortHand(myHand, sortMode, gs.hukumSuit);
+  const sortedHand      = sortHand(myHand, "suit", gs.hukumSuit);
   const legal           = isMyTurn ? getLegalCards(myHand, gs.currentTrick, gs.hukumRevealed, gs.hukumSuit, gs.hukumJustRevealed) : [];
   const currentTurnName = playerNames?.[gs.currentTurn] || "...";
   const sequence        = gs.sequence || [];
@@ -354,29 +353,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const SEAT_OFF_Y       = isLandscape ? 19 : isMobile ? 30 : 42;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
-  // Hand UI (shared between desktop right panel and mobile bottom panel)
-  const SORT_MODES = [
-    { id:"deal",  label:"As Dealt" },
-    { id:"rank",  label:"By Number" },
-    { id:"suit",  label:"By Suit" },
-    { id:"trump", label:"Trumps First" },
-  ];
-
+  // Hand UI (always sorted By Suit, no filter buttons)
   const handUI = !isSpectator && (
     <>
       <div className="hand-header-row">
         <div className="hand-title">
           {isMyTurn ? "Your Turn — Pick a Card" : "Your Hand"}
           <span className="hand-count">{myHand.length} cards</span>
-        </div>
-        <div className="sort-bar">
-          {SORT_MODES.map(m => (
-            <button key={m.id}
-              className={`sort-btn${sortMode===m.id?" active":""}`}
-              onClick={() => setSortMode(m.id)}>
-              {m.label}
-            </button>
-          ))}
         </div>
       </div>
       <div className="hand-cards-row">

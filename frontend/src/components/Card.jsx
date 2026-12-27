@@ -22,19 +22,19 @@ export default function Card({ card, onClick, selected, disabled, isTrump=false,
   const bg = selected
     ? "#fffbeb"
     : isTrump
-      ? "linear-gradient(155deg, #fff5f5 0%, #fecdd3 100%)"
+      ? "linear-gradient(155deg, #f0fdf4 0%, #bbf7d0 100%)"
       : "#ffffff";
 
   const border = selected
     ? "2px solid #e8c97a"
     : isTrump
-      ? "1.5px solid rgba(239, 68, 68, 0.72)"
+      ? "2px solid rgba(34, 197, 94, 0.85)"
       : "1.5px solid #ddd";
 
   const shadow = selected
     ? "0 0 0 3px rgba(232,201,122,0.35), 0 6px 20px rgba(0,0,0,0.4)"
     : isTrump
-      ? "0 0 12px rgba(239, 68, 68, 0.38), inset 0 0 10px rgba(220, 38, 38, 0.14), 0 2px 8px rgba(0,0,0,0.35)"
+      ? "0 0 14px rgba(34, 197, 94, 0.5), inset 0 0 10px rgba(22, 163, 74, 0.18), 0 2px 8px rgba(0,0,0,0.35)"
       : "0 2px 8px rgba(0,0,0,0.35)";
 
   return (
