@@ -229,12 +229,31 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   }, [speakerMuted]);
 
   useEffect(() => {
+    const isMobile = isCoarse || Math.min(window.innerWidth, window.innerHeight) <= 680;
+    if (isMobile) {
+      try {
+        if (screen.orientation?.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      } catch {
+        // Ignore if browser restricts orientation lock
+      }
+    }
+
     const onUnlock = () => unlockAudio();
     window.addEventListener("pointerdown", onUnlock, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", onUnlock);
       stopBgMusic();
       dealTimersRef.current.forEach(clearTimeout);
+      try {
+        if (screen.orientation?.unlock) screen.orientation.unlock();
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      } catch {
+        // Ignore
+      }
     };
   }, []);
 
@@ -495,9 +514,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isLandscape      = vh <= 520 && vw > vh;
   const isSmall          = vw <= 400;
   const isMobile         = vw <= 680;
-  const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
-  const mustRotateToPlay = isMobileDevice && vh > vw;
-  // Wide oval poker table with reduced height on mobile so all bottom cards stay completely visible
+  // Wide oval poker table — same graphic on mobile portrait, landscape & desktop
   const TABLE_W          = isLandscape ? Math.min(vw * 0.78, 600) : isMobile ? Math.min(vw - 48, 360) : Math.min(vw * 0.78, 860);
   const TABLE_H          = isLandscape ? Math.min(vh * 0.45, 168) : isMobile ? 185 : Math.min(vh * 0.52, 365);
   const TABLE_RX         = TABLE_W / 2;
@@ -795,22 +812,6 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       </div>
 
       {voiceError && <div className="rotate-toast">🎙️ {voiceError}</div>}
-
-      {/* ── MOBILE PORTRAIT ROTATION GATE (only after game starts) ── */}
-      {mustRotateToPlay && (
-        <div className="rotate-required-overlay">
-          <div className="rotate-required-card">
-            <div className="rotate-required-icon">📱 ↻</div>
-            <div className="rotate-required-title">Rotate Your Phone</div>
-            <p className="rotate-required-sub">
-              Game has started! Please rotate your mobile device to <strong>Landscape</strong> mode to play.
-            </p>
-            <button className="rotate-required-btn" onClick={handleToggleRotate}>
-              ↻ Rotate to Landscape
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* ── 2-SECOND MINDI (10) CAPTURE PREVIEW OVERLAY ── */}
       {tenPreview && (

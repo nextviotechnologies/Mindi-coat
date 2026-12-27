@@ -119,6 +119,14 @@ export default function App() {
   };
 
   const handleGoHome = () => {
+    try {
+      if (screen.orientation?.unlock) screen.orientation.unlock();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore
+    }
     sessionStorage.removeItem("mindi_room");
     sessionStorage.removeItem("mindi_leader");
     socket.disconnect();

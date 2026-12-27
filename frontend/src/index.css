@@ -3399,6 +3399,36 @@ select {
   }
 }
 
+@media (max-width: 680px) and (orientation: portrait) {
+  .oval-scene {
+    top: 38%;
+  }
+
+  .bottom-teams-corner {
+    top: max(44px, calc(env(safe-area-inset-top) + 36px));
+    bottom: auto;
+    right: 8px;
+  }
+
+  .pseat-me-corner {
+    bottom: 92px !important;
+    left: 10px !important;
+  }
+
+  .bottom-hand-dock {
+    max-width: calc(100vw - 12px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .hand-card-slide-wrap {
+    margin-left: -12px;
+  }
+
+  .hand-card-slide-wrap.dense {
+    margin-left: -24px;
+  }
+}
+
 /* ── SHUFFLE & DEAL ANIMATION ────────────────────────────────── */
 .shuffle-anim-box {
   display: flex;
