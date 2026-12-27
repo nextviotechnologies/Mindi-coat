@@ -87,14 +87,22 @@ function broadcastGameState(roomCode) {
   const room = getRoom(roomCode);
   if (!room || !room.game) return;
 
+  const turnDeadline = room.turnDeadline || null;
+
   Object.values(room.players).forEach(p => {
     if (p.socketId) {
-      io.to(p.socketId).emit("game_state", sanitizeForPlayer(room.game, p.id));
+      io.to(p.socketId).emit("game_state", {
+        ...sanitizeForPlayer(room.game, p.id),
+        turnDeadline,
+      });
     }
   });
 
   Object.values(room.spectators).forEach(s => {
-    io.to(s.socketId).emit("game_state", sanitizeForSpectator(room.game));
+    io.to(s.socketId).emit("game_state", {
+      ...sanitizeForSpectator(room.game),
+      turnDeadline,
+    });
   });
 }
 
@@ -110,6 +118,100 @@ function broadcastLobby(roomCode) {
     teamB: room.teamB,
     chat: room.chat,
   });
+}
+
+const TURN_TIMEOUT_MS = 5000;
+
+function clearTurnTimer(room) {
+  if (!room) return;
+  if (room.turnTimer) {
+    clearTimeout(room.turnTimer);
+    room.turnTimer = null;
+  }
+  room.turnDeadline = null;
+}
+
+function executeCardPlay(roomCode, playerId, card, playerName) {
+  const room = getRoom(roomCode);
+  if (!room || !room.game || room.phase !== "playing") return { error: "No active game" };
+
+  const result = processPlay(room.game, playerId, card, playerName);
+  if (!result || result.error) return result;
+
+  clearTurnTimer(room);
+
+  const playerNames = Object.fromEntries(
+    Object.values(room.players).map(p => [p.id, p.name])
+  );
+
+  io.to(roomCode).emit("game_event", {
+    ...room.game.lastEvent,
+    playerNames,
+  });
+
+  if (room.game.phase === "game_over") {
+    room.phase = "game_over";
+    clearTurnTimer(room);
+    io.to(roomCode).emit("game_over", {
+      winner: room.game.winner,
+      tens: room.game.tens,
+      tricks: room.game.tricks,
+    });
+    broadcastGameState(roomCode);
+    return result;
+  }
+
+  const hukumTrigger = checkHukumTrigger(room.game);
+  if (hukumTrigger) {
+    io.to(roomCode).emit("hukum_triggered", {
+      ...hukumTrigger,
+      playerName: room.players[hukumTrigger.nextPlayerId]?.name || "",
+      playerNames,
+    });
+  }
+
+  scheduleTurnTimer(roomCode);
+  broadcastGameState(roomCode);
+  return result;
+}
+
+function scheduleTurnTimer(roomCode) {
+  const room = getRoom(roomCode);
+  if (!room || !room.game || room.phase !== "playing") return;
+
+  clearTurnTimer(room);
+
+  const currentTurn = getCurrentTurn(room.game);
+  const player = room.players[currentTurn];
+  if (!player) return;
+
+  if (player.isBot) {
+    playBotTurn(roomCode);
+    return;
+  }
+
+  room.turnDeadline = Date.now() + TURN_TIMEOUT_MS;
+  room.turnTimer = setTimeout(() => {
+    const freshRoom = getRoom(roomCode);
+    if (!freshRoom || !freshRoom.game || freshRoom.phase !== "playing") return;
+    if (getCurrentTurn(freshRoom.game) !== currentTurn) return;
+
+    const hand = freshRoom.game.hands[currentTurn] || [];
+    if (hand.length === 0) return;
+
+    const legalCards = getLegalCards(
+      hand,
+      freshRoom.game.currentTrick,
+      freshRoom.game.hukumRevealed,
+      freshRoom.game.hukumCard,
+      freshRoom.game.hukumJustRevealed
+    );
+    const cardToPlay = legalCards.length > 0
+      ? legalCards[Math.floor(Math.random() * legalCards.length)]
+      : hand[0];
+
+    executeCardPlay(roomCode, currentTurn, cardToPlay, player.name);
+  }, TURN_TIMEOUT_MS);
 }
 
 function playBotTurn(roomCode) {
@@ -132,43 +234,7 @@ function playBotTurn(roomCode) {
     const legalCards = getLegalCards(hand, freshRoom.game.currentTrick, freshRoom.game.hukumRevealed, freshRoom.game.hukumCard, freshRoom.game.hukumJustRevealed);
     const cardToPlay = legalCards.length > 0 ? legalCards[Math.floor(Math.random() * legalCards.length)] : hand[0];
 
-    const result = processPlay(freshRoom.game, currentTurn, cardToPlay, player.name);
-    if (!result || result.error) return; // Should rarely happen unless bug
-
-    const playerNames = Object.fromEntries(
-      Object.values(freshRoom.players).map(p => [p.id, p.name])
-    );
-
-    io.to(roomCode).emit("game_event", {
-      ...freshRoom.game.lastEvent,
-      playerNames,
-    });
-
-    if (freshRoom.game.phase === "game_over") {
-      freshRoom.phase = "game_over";
-      io.to(roomCode).emit("game_over", {
-        winner: freshRoom.game.winner,
-        tens: freshRoom.game.tens,
-        tricks: freshRoom.game.tricks,
-      });
-      broadcastGameState(roomCode);
-      return;
-    }
-
-    const hukumTrigger = checkHukumTrigger(freshRoom.game);
-    if (hukumTrigger) {
-      io.to(roomCode).emit("hukum_triggered", {
-        ...hukumTrigger,
-        playerName: freshRoom.players[hukumTrigger.nextPlayerId]?.name || "",
-        playerNames,
-      });
-    }
-
-    broadcastGameState(roomCode);
-
-    // If next player is ALSO a bot, cascade it
-    playBotTurn(roomCode);
-
+    executeCardPlay(roomCode, currentTurn, cardToPlay, player.name);
   }, 1000);
 }
 
@@ -528,10 +594,8 @@ io.on("connection", (socket) => {
       removedCards: room.game.removedCards,
     });
 
+    scheduleTurnTimer(roomCode);
     broadcastGameState(roomCode);
-
-    // If the first player is a bot, start its turn automatically
-    playBotTurn(roomCode);
   });
 
   // ── INSTANT STATE SYNC (prevents stuck loading screen) ───────
@@ -554,9 +618,15 @@ io.on("connection", (socket) => {
     if (!room || !room.game) return;
     const player = Object.values(room.players).find(p => p.socketId === socket.id);
     if (player) {
-      socket.emit("game_state", sanitizeForPlayer(room.game, player.id));
+      socket.emit("game_state", {
+        ...sanitizeForPlayer(room.game, player.id),
+        turnDeadline: room.turnDeadline || null,
+      });
     } else if (room.spectators[socket.id]) {
-      socket.emit("game_state", sanitizeForSpectator(room.game));
+      socket.emit("game_state", {
+        ...sanitizeForSpectator(room.game),
+        turnDeadline: room.turnDeadline || null,
+      });
     }
   });
 
@@ -573,42 +643,8 @@ io.on("connection", (socket) => {
     if (currentTurn !== player.id) return socket.emit("error", "Not your turn");
     if (player.isBot) return socket.emit("error", "You are marked as a bot, please wait or rejoin.");
 
-    const result = processPlay(room.game, player.id, card, player.name);
+    const result = executeCardPlay(roomCode, player.id, card, player.name);
     if (result?.error) return socket.emit("error", result.error);
-
-    const playerNames = Object.fromEntries(
-      Object.values(room.players).map(p => [p.id, p.name])
-    );
-
-    io.to(roomCode).emit("game_event", {
-      ...room.game.lastEvent,
-      playerNames,
-    });
-
-    if (room.game.phase === "game_over") {
-      room.phase = "game_over";
-      io.to(roomCode).emit("game_over", {
-        winner: room.game.winner,
-        tens: room.game.tens,
-        tricks: room.game.tricks,
-      });
-      broadcastGameState(roomCode);
-      return;
-    }
-
-    const hukumTrigger = checkHukumTrigger(room.game);
-    if (hukumTrigger) {
-      io.to(roomCode).emit("hukum_triggered", {
-        ...hukumTrigger,
-        playerName: room.players[hukumTrigger.nextPlayerId]?.name || "",
-        playerNames,
-      });
-    }
-
-    broadcastGameState(roomCode);
-
-    // After human plays, check if next is a bot
-    playBotTurn(roomCode);
   });
 
   // ── END GAME (leader force ends) ─────────────────────────────
@@ -620,6 +656,7 @@ io.on("connection", (socket) => {
     if (!player?.isLeader) return socket.emit("error", "Only leader can end game");
 
     room.phase = "game_over";
+    clearTurnTimer(room);
     io.to(roomCode).emit("game_over", {
       winner: null,
       tens: room.game?.tens || { A: 0, B: 0 },

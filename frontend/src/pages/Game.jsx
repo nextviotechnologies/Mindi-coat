@@ -103,7 +103,7 @@ function getInitials(name) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder, hukumRevealed, tableRx, tableRy, seatOffX, seatOffY, isSpectator, isBot }) {
+function PlayerSeat({ name, angle, isMe, isCurrentTurn, turnSecondsLeft, cardCount, isHukumHolder, hukumRevealed, tableRx, tableRy, seatOffX, seatOffY, isSpectator, isBot }) {
   const RAD  = Math.PI / 180;
   const rx = tableRx + seatOffX;
   const ry = tableRy + seatOffY;
@@ -117,6 +117,9 @@ function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder
       <div className="pseat-avatar">
         <span>{isBot ? "🤖" : getInitials(name)}</span>
         {isMe && <span className="pseat-vip">YOU</span>}
+        {isCurrentTurn && turnSecondsLeft !== null && (
+          <span className="pseat-timer">{turnSecondsLeft}s</span>
+        )}
       </div>
       <div className="pseat-name">
         {isCurrentTurn && <span className="pseat-dot" />}
@@ -175,8 +178,10 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   );
   const [vw, setVw]                         = useState(() => typeof window !== "undefined" ? window.innerWidth : 1024);
   const [vh, setVh]                         = useState(() => typeof window !== "undefined" ? window.innerHeight : 768);
+  const [isCoarse, setIsCoarse]             = useState(() => typeof window !== "undefined" ? Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) : false);
   const [rotateToast, setRotateToast]       = useState(null);
   const [dragCard, setDragCard]             = useState(null); // { id, startX, startY, deltaY }
+  const [turnSecondsLeft, setTurnSecondsLeft] = useState(null);
   const chatRef      = useRef();
   const countdownRef = useRef();
 
@@ -200,10 +205,29 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
     const onResize = () => {
       setVw(window.innerWidth);
       setVh(window.innerHeight);
+      setIsCoarse(Boolean(window.matchMedia?.("(pointer: coarse)")?.matches));
     };
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!gs?.turnDeadline || paused) {
+      setTurnSecondsLeft(null);
+      return;
+    }
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((gs.turnDeadline - Date.now()) / 1000));
+      setTurnSecondsLeft(rem);
+    };
+    tick();
+    const id = setInterval(tick, 250);
+    return () => clearInterval(id);
+  }, [gs?.turnDeadline, paused]);
 
   const handleToggleRotate = async () => {
     const isCurrentlyLandscape = vw > vh;
@@ -318,13 +342,15 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isLandscape      = vh <= 520 && vw > vh;
   const isSmall          = vw <= 400;
   const isMobile         = vw <= 680;
-  // Oval poker table dimensions (wide stadium shape)
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.56, 390) : isMobile ? Math.min(vw - 90, 320) : Math.min(vw - 260, 620);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.44, 175) : isMobile ? 165 : Math.min(vh * 0.36, 260);
+  const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
+  const mustRotateToPlay = isMobileDevice && vh > vw;
+  // Oval poker table dimensions (wide stadium shape, centered)
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.56, 380) : isMobile ? Math.min(vw - 90, 320) : Math.min(vw - 260, 620);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.34, 130) : isMobile ? 165 : Math.min(vh * 0.36, 260);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
-  const SEAT_OFF_X       = isLandscape ? 46 : isMobile ? 38 : 68;
-  const SEAT_OFF_Y       = isLandscape ? 26 : isMobile ? 30 : 42;
+  const SEAT_OFF_X       = isLandscape ? 42 : isMobile ? 38 : 68;
+  const SEAT_OFF_Y       = isLandscape ? 22 : isMobile ? 30 : 42;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (shared between desktop right panel and mobile bottom panel)
@@ -409,11 +435,11 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
           </button>
         ) : isMyTurn ? (
           <div className="wait-turn" style={{ color: "var(--accent)" }}>
-            Tap or slide a card up to play
+            Tap or slide a card up to play {turnSecondsLeft !== null ? `(${turnSecondsLeft}s)` : ""}
           </div>
         ) : (
           <div className="wait-turn-pill">
-            <span>Waiting for <strong>{currentTurnName}</strong></span>
+            <span>Waiting for <strong>{currentTurnName}</strong>{turnSecondsLeft !== null ? ` · ${turnSecondsLeft}s` : ""}</span>
             <span className="wait-progress-track">
               <span className="wait-progress-fill" />
             </span>
@@ -563,6 +589,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                       <span className="medallion-text">
                         {paused ? "Paused" : isMyTurn ? "Your turn!" : currentTurnName}
                       </span>
+                      {!paused && turnSecondsLeft !== null && (
+                        <span className="medallion-timer">{turnSecondsLeft}s</span>
+                      )}
                     </div>
                   )
                   : <div className="trick-cards-radial">
@@ -595,6 +624,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
               <PlayerSeat key={pid}
                 name={playerNames?.[pid]||"?"} angle={angleFor(seqIdx)}
                 isMe={pid===session.playerId} isCurrentTurn={gs.currentTurn===pid}
+                turnSecondsLeft={gs.currentTurn===pid ? turnSecondsLeft : null}
                 cardCount={pid===session.playerId ? myHand.length : (gs.handSizes?.[pid]??0)}
                 isHukumHolder={pid===session.playerId && gs.isHukumHolder}
                 hukumRevealed={gs.hukumRevealed}
@@ -656,6 +686,22 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         onClick={openChat} aria-label="Chat">
         💬{unread && <span className="fab-dot" />}
       </button>
+
+      {/* ── MOBILE PORTRAIT ROTATION GATE (only after game starts) ── */}
+      {mustRotateToPlay && (
+        <div className="rotate-required-overlay">
+          <div className="rotate-required-card">
+            <div className="rotate-required-icon">📱 ↻</div>
+            <div className="rotate-required-title">Rotate Your Phone</div>
+            <p className="rotate-required-sub">
+              Game has started! Please rotate your mobile device to <strong>Landscape</strong> mode to play.
+            </p>
+            <button className="rotate-required-btn" onClick={handleToggleRotate}>
+              ↻ Rotate to Landscape
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── MOBILE CHAT DRAWER ── */}
       {chatOpen && (
