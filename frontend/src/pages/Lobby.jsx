@@ -13,6 +13,7 @@ export default function Lobby({ session, onGameStart, onGoHome }) {
   // Local config state (leader-only, synced to server)
   const [cfgPlayers, setCfgPlayers] = useState(null);
   const [cfgDecks,   setCfgDecks]   = useState(null);
+  const [teamNames,  setTeamNames]  = useState({ A: "Team A", B: "Team B" });
 
   useEffect(() => {
     socket.on("lobby_state", (state) => {
@@ -20,6 +21,7 @@ export default function Lobby({ session, onGameStart, onGoHome }) {
       // Sync local config to server values on first load
       setCfgPlayers(p => p ?? state.playerLimit);
       setCfgDecks(d => d ?? state.numDecks);
+      if (state.teamNames) setTeamNames(state.teamNames);
     });
     socket.on("game_started", onGameStart);
     socket.on("error", (msg) => setError(typeof msg === "string" ? msg : "Something went wrong"));
@@ -87,7 +89,15 @@ export default function Lobby({ session, onGameStart, onGoHome }) {
     });
   };
 
+  const applyTeamNames = (next) => {
+    setTeamNames(next);
+    socket.emit("update_team_names", { roomCode: session.roomCode, teamNames: next });
+  };
+
   if (!lobbyState) return <div className="loading-screen">Connecting...</div>;
+
+  const teamNameA = teamNames?.A || "Team A";
+  const teamNameB = teamNames?.B || "Team B";
 
   const players       = lobbyState.players || [];
   const teamA         = lobbyState.teamA || [];
@@ -212,7 +222,7 @@ export default function Lobby({ session, onGameStart, onGoHome }) {
                     style={{fontSize:"12px",background:"transparent",color:"var(--red)",border:"1px solid var(--red)",borderRadius:"4px",padding:"2px 6px"}}>Kick</button>
                 )}
                 {p.team
-                  ? <span className={`lobby-team-badge team-${p.team.toLowerCase()}`}>Team {p.team}</span>
+                  ? <span className={`lobby-team-badge team-${p.team.toLowerCase()}`}>{p.team === "A" ? teamNameA : teamNameB}</span>
                   : <span className="lobby-unassigned">Unassigned</span>}
               </div>
             </div>
@@ -227,17 +237,32 @@ export default function Lobby({ session, onGameStart, onGoHome }) {
 
       {/* Teams */}
       <div className="lobby-teams-grid">
-        {["A","B"].map(team => (
-          <div key={team} className={`lobby-team-box team-${team.toLowerCase()}`}>
-            <div className={`lobby-team-title team-${team.toLowerCase()}`}>Team {team}</div>
-            {(team==="A"?teamA:teamB).map(pid => (
-              <div key={pid} className="lobby-team-slot">{getName(pid)}</div>
-            ))}
-            {Array.from({length: slotsPerTeam-(team==="A"?teamA:teamB).length}).map((_,i) => (
-              <div key={i} className="lobby-empty-slot">Empty</div>
-            ))}
-          </div>
-        ))}
+        {["A","B"].map(team => {
+          const tName = team === "A" ? teamNameA : teamNameB;
+          return (
+            <div key={team} className={`lobby-team-box team-${team.toLowerCase()}`}>
+              <div className={`lobby-team-title team-${team.toLowerCase()}`}>
+                {session.isLeader ? (
+                  <input
+                    className="lobby-team-name-input"
+                    value={tName}
+                    maxLength={16}
+                    onChange={e => applyTeamNames({ ...teamNames, [team]: e.target.value })}
+                    placeholder={`Team ${team}`}
+                  />
+                ) : (
+                  tName
+                )}
+              </div>
+              {(team==="A"?teamA:teamB).map(pid => (
+                <div key={pid} className="lobby-team-slot">{getName(pid)}</div>
+              ))}
+              {Array.from({length: slotsPerTeam-(team==="A"?teamA:teamB).length}).map((_,i) => (
+                <div key={i} className="lobby-empty-slot">Empty</div>
+              ))}
+            </div>
+          );
+        })}
       </div>
 
       {/* Assign (leader only) */}

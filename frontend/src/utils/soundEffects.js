@@ -240,3 +240,34 @@ export function stopBgMusic() {
   clearTimeout(bgTimer);
   bgTimer = null;
 }
+
+// 8. Victory Applause / Clapping Sound (layered realistic claps)
+export function playApplauseSound() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  // 28 staggered hand-claps over ~2.2 seconds
+  for (let i = 0; i < 28; i++) {
+    const t = now + i * 0.075 + (Math.random() * 0.03);
+    const src = ctx.createBufferSource();
+    src.buffer = createNoiseBuffer(ctx, 0.055);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1100 + Math.random() * 900, t);
+    filter.Q.setValueAtTime(1.3, t);
+
+    const gain = ctx.createGain();
+    const fade = i > 20 ? (28 - i) / 8 : 1;
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(0.18 * fade, t + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(t);
+    src.stop(t + 0.055);
+  }
+}

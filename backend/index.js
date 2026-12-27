@@ -88,6 +88,13 @@ function getPlayerNamesMap(room) {
   return Object.fromEntries(Object.values(room.players).map(p => [p.id, p.name]));
 }
 
+function getTeamNames(room) {
+  return {
+    A: (room?.teamNames?.A || "Team A").trim() || "Team A",
+    B: (room?.teamNames?.B || "Team B").trim() || "Team B",
+  };
+}
+
 function broadcastGameState(roomCode) {
   const room = getRoom(roomCode);
   if (!room || !room.game) return;
@@ -95,6 +102,7 @@ function broadcastGameState(roomCode) {
   const turnDeadline = room.turnDeadline || null;
   const overrideTrick = room.displayTrick || null;
   const playerNames = getPlayerNamesMap(room);
+  const teamNames = getTeamNames(room);
 
   Object.values(room.players).forEach(p => {
     if (p.socketId) {
@@ -104,6 +112,7 @@ function broadcastGameState(roomCode) {
         currentTrick: overrideTrick || state.currentTrick,
         turnDeadline,
         playerNames,
+        teamNames,
       });
     }
   });
@@ -115,6 +124,7 @@ function broadcastGameState(roomCode) {
       currentTrick: overrideTrick || state.currentTrick,
       turnDeadline,
       playerNames,
+      teamNames,
     });
   });
 }
@@ -129,6 +139,7 @@ function broadcastLobby(roomCode) {
     numDecks: room.numDecks,
     teamA: room.teamA,
     teamB: room.teamB,
+    teamNames: getTeamNames(room),
     chat: room.chat,
   });
 }
@@ -189,6 +200,8 @@ function executeCardPlay(roomCode, playerId, card, playerName) {
         winner: room.game.winner,
         tens: room.game.tens,
         tricks: room.game.tricks,
+        wonCards: room.game.wonCards,
+        teamNames: getTeamNames(room),
       });
     }, TRICK_DISPLAY_MS);
     return result;
@@ -336,6 +349,7 @@ io.on("connection", (socket) => {
       },
       spectators: {},
       teamA: [], teamB: [],
+      teamNames: { A: "Team A", B: "Team B" },
       game: null,
       chat: [],
       pausedBy: null,
@@ -538,6 +552,20 @@ io.on("connection", (socket) => {
     }
   });
 
+  // ── UPDATE TEAM NAMES (leader only) ──────────────────────────
+  socket.on("update_team_names", ({ roomCode, teamNames }) => {
+    const room = getRoom(roomCode);
+    if (!room || room.phase !== "lobby") return;
+    const player = Object.values(room.players).find(p => p.socketId === socket.id);
+    if (!player?.isLeader) return;
+
+    room.teamNames = {
+      A: String(teamNames?.A ?? room.teamNames?.A ?? "Team A").trim().slice(0, 16) || "Team A",
+      B: String(teamNames?.B ?? room.teamNames?.B ?? "Team B").trim().slice(0, 16) || "Team B",
+    };
+    broadcastLobby(roomCode);
+  });
+
   // ── ASSIGN TEAMS ─────────────────────────────────────────────
   socket.on("assign_teams", ({ roomCode, teamA, teamB }) => {
     const room = getRoom(roomCode);
@@ -638,6 +666,7 @@ function startGameForRoom(roomCode) {
   io.to(roomCode).emit("game_started", {
     playerNames,
     botIds,
+    teamNames: getTeamNames(room),
     hukumHolderName: room.players[room.game.hukumHolderId]?.name,
     removedCards: room.game.removedCards,
   });
@@ -797,6 +826,7 @@ function startGameForRoom(roomCode) {
     if (!room || !room.game) return;
     const player = Object.values(room.players).find(p => p.socketId === socket.id);
     const playerNames = getPlayerNamesMap(room);
+    const teamNames = getTeamNames(room);
     const overrideTrick = room.displayTrick || null;
     if (player) {
       const state = sanitizeForPlayer(room.game, player.id);
@@ -805,6 +835,7 @@ function startGameForRoom(roomCode) {
         currentTrick: overrideTrick || state.currentTrick,
         turnDeadline: room.turnDeadline || null,
         playerNames,
+        teamNames,
       });
     } else if (room.spectators[socket.id]) {
       const state = sanitizeForSpectator(room.game);
@@ -813,6 +844,7 @@ function startGameForRoom(roomCode) {
         currentTrick: overrideTrick || state.currentTrick,
         turnDeadline: room.turnDeadline || null,
         playerNames,
+        teamNames,
       });
     }
   });
@@ -849,6 +881,8 @@ function startGameForRoom(roomCode) {
       winner: null,
       tens: room.game?.tens || { A: 0, B: 0 },
       tricks: room.game?.tricks || { A: 0, B: 0 },
+      wonCards: room.game?.wonCards || { A: [], B: [] },
+      teamNames: getTeamNames(room),
       forcedEnd: true,
       endedBy: player.name,
     });

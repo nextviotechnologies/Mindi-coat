@@ -484,6 +484,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const sequence        = gs.sequence || [];
   const n               = gs.n || 4;
   const wonCards        = gs.wonCards || { A:[], B:[] };
+  const teamNameA       = gs.teamNames?.A || "Team A";
+  const teamNameB       = gs.teamNames?.B || "Team B";
 
   const myIdx            = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
   const isLandscape      = vh <= 520 && vw > vh;
@@ -647,10 +649,10 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
 
       {/* ── TEAM SCORE & WON 10s CHIPS (top-left & top-right corners) ── */}
       <div className="corner-team corner-team-left">
-        <WonPile cards={wonCards.A} teamLabel="TEAM A" teamColor="var(--blue)" variant="a" prefix="A" n={n} />
+        <WonPile cards={wonCards.A} teamLabel={teamNameA} teamColor="var(--blue)" variant="a" prefix="A" n={n} />
       </div>
       <div className="corner-team corner-team-right">
-        <WonPile cards={wonCards.B} teamLabel="TEAM B" teamColor="var(--accent)" variant="b" prefix="B" n={n} />
+        <WonPile cards={wonCards.B} teamLabel={teamNameB} teamColor="var(--accent)" variant="b" prefix="B" n={n} />
       </div>
 
       {rotateToast && <div className="rotate-toast">📱 {rotateToast}</div>}
@@ -830,8 +832,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
           <div className="ten-preview-cardbox">
             <div className="ten-preview-title">
               {tenPreview.isMyWin
-                ? `🎉 Team ${tenPreview.winTeam} Captured 10!`
-                : `😔 Team ${tenPreview.winTeam} Took 10!`}
+                ? `🎉 ${tenPreview.winTeam === "A" ? teamNameA : teamNameB} Captured 10!`
+                : `😔 ${tenPreview.winTeam === "A" ? teamNameA : teamNameB} Took 10!`}
             </div>
             <div className="ten-preview-cards">
               {tenPreview.cards.map((c, idx) => (
