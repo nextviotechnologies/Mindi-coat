@@ -1822,16 +1822,18 @@ select {
   left: 50%;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
-  animation: cardLandPop 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cardSlideFromAvatar 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes cardLandPop {
-  from {
-    opacity: 0.35;
-    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.7));
+@keyframes cardSlideFromAvatar {
+  0% {
+    opacity: 0.25;
+    transform: translate(calc(-50% + var(--from-x, 0px)), calc(-50% + var(--from-y, 0px))) scale(0.42) rotate(var(--card-rot, 0deg));
+    filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.75));
   }
-  to {
+  100% {
     opacity: 1;
+    transform: translate(calc(-50% + var(--to-x, 0px)), calc(-50% + var(--to-y, 0px))) scale(1) rotate(var(--card-rot, 0deg));
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
   }
 }

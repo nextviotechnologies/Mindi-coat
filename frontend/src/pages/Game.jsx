@@ -757,13 +757,20 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                         const cardRy = TABLE_RY * 0.42;
                         const cx     = Math.cos((angle + 90) * RAD) * cardRx;
                         const cy     = Math.sin((angle + 90) * RAD) * cardRy;
+                        const fromX  = Math.cos((angle + 90) * RAD) * TABLE_RX;
+                        const fromY  = Math.sin((angle + 90) * RAD) * TABLE_RY;
                         return (
-                          <div key={t.playerId || i} className="trick-card-slot"
+                          <div key={t.card?.id || t.playerId || i} className="trick-card-slot"
                             style={{
+                              "--from-x": `${fromX}px`,
+                              "--from-y": `${fromY}px`,
+                              "--to-x": `${cx}px`,
+                              "--to-y": `${cy}px`,
+                              "--card-rot": `${angle}deg`,
                               transform: `translate(calc(-50% + ${cx}px), calc(-50% + ${cy}px)) rotate(${angle}deg)`,
                               zIndex: i + 2,
                             }}>
-                            <Card card={t.card} size="sm" disabled
+                            <Card card={t.card} size="table" disabled
                               isTrump={Boolean(gs.hukumRevealed && gs.hukumSuit && t.card?.suit === gs.hukumSuit)} />
                           </div>
                         );
