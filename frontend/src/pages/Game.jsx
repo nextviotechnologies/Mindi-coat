@@ -6,10 +6,13 @@ import useVoiceChat from "../hooks/useVoiceChat";
 import {
   unlockAudio,
   playShuffleSound,
+  playDealTickSound,
   playCardSound,
   playTrickWinSound,
   playMindiWinFanfare,
   playMindiLoseSound,
+  startBgMusic,
+  stopBgMusic,
 } from "../utils/soundEffects";
 
 function RemoteAudio({ stream, muted }) {
@@ -198,7 +201,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [rotateToast, setRotateToast]       = useState(null);
   const [dragCard, setDragCard]             = useState(null); // { id, startX, startY, deltaY }
   const [turnSecondsLeft, setTurnSecondsLeft] = useState(null);
-  const [shuffling, setShuffling]             = useState(false);
+  const [dealStage, setDealStage]             = useState(null); // "shuffle" | "deal5" | "deal4a" | "deal4b" | null
   const [tenPreview, setTenPreview]           = useState(null); // { cards, winTeam, winnerName, isMyWin }
   const chatRef         = useRef();
   const countdownRef    = useRef();
@@ -206,6 +209,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const speakerMutedRef = useRef(false);
   const shuffleShownRef = useRef(false);
   const tenPreviewTimer = useRef(null);
+  const dealTimersRef   = useRef([]);
 
   const {
     voiceActive,
@@ -225,12 +229,19 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
 
   useEffect(() => {
     speakerMutedRef.current = speakerMuted;
+    if (speakerMuted) stopBgMusic();
+    else startBgMusic();
   }, [speakerMuted]);
 
   useEffect(() => {
+    startBgMusic();
     const onUnlock = () => unlockAudio();
     window.addEventListener("pointerdown", onUnlock, { passive: true });
-    return () => window.removeEventListener("pointerdown", onUnlock);
+    return () => {
+      window.removeEventListener("pointerdown", onUnlock);
+      stopBgMusic();
+      dealTimersRef.current.forEach(clearTimeout);
+    };
   }, []);
 
   useEffect(() => {
@@ -313,9 +324,35 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         (s.currentTrick?.length || 0) === 0
       ) {
         shuffleShownRef.current = true;
-        setShuffling(true);
+        setDealStage("shuffle");
         if (!speakerMutedRef.current) playShuffleSound();
-        setTimeout(() => setShuffling(false), 1400);
+
+        const playWaveTicks = (count, gapMs) => {
+          for (let i = 0; i < count; i++) {
+            dealTimersRef.current.push(setTimeout(() => {
+              if (!speakerMutedRef.current) playDealTickSound();
+            }, i * gapMs));
+          }
+        };
+
+        dealTimersRef.current.push(setTimeout(() => {
+          setDealStage("deal5");
+          playWaveTicks(4, 180);
+        }, 1200));
+
+        dealTimersRef.current.push(setTimeout(() => {
+          setDealStage("deal4a");
+          playWaveTicks(4, 180);
+        }, 2150));
+
+        dealTimersRef.current.push(setTimeout(() => {
+          setDealStage("deal4b");
+          playWaveTicks(4, 180);
+        }, 3100));
+
+        dealTimersRef.current.push(setTimeout(() => {
+          setDealStage(null);
+        }, 4000));
       }
     });
     socket.on("game_event", ev => {
@@ -433,9 +470,14 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   if (!gs) return <div className="loading-screen">Loading game...</div>;
 
   const isSpectator     = session.role === "spectator";
-  const isMyTurn        = !isSpectator && gs.currentTurn === session.playerId;
+  const isMyTurn        = !isSpectator && !dealStage && gs.currentTurn === session.playerId;
   const myHand          = gs.myHand || [];
-  const sortedHand      = sortHand(myHand, "suit", gs.hukumSuit);
+  const sortedFullHand  = sortHand(myHand, "suit", gs.hukumSuit);
+  const visibleLimit    = dealStage === "shuffle" ? 0
+                        : dealStage === "deal5"   ? 5
+                        : dealStage === "deal4a"  ? 9
+                        : sortedFullHand.length;
+  const sortedHand      = sortedFullHand.slice(0, visibleLimit);
   const legal           = isMyTurn ? getLegalCards(myHand, gs.currentTrick, gs.hukumRevealed, gs.hukumSuit, gs.hukumJustRevealed) : [];
   const getPlayerName   = pid => namesMap?.[pid] || (pid === session.playerId ? session.name : "Player");
   const currentTurnName = getPlayerName(gs.currentTurn);
@@ -648,7 +690,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 </svg>
               </div>
               <div className="trick-center">
-                {shuffling ? (
+                {dealStage ? (
                   <div className="shuffle-anim-box">
                     <div className="shuffle-cards-stack">
                       <div className="shuffle-card sc-1" />
@@ -656,7 +698,30 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                       <div className="shuffle-card sc-3" />
                       <div className="shuffle-card sc-4" />
                     </div>
-                    <div className="shuffle-label">Shuffling &amp; Dealing...</div>
+                    {dealStage !== "shuffle" && (
+                      <div className="deal-fly-layer" key={dealStage}>
+                        {sequence.map((pid, seqIdx) => {
+                          const ang = angleFor(seqIdx);
+                          const RAD = Math.PI / 180;
+                          const tx = Math.cos((ang + 90) * RAD) * (TABLE_RX * 0.78);
+                          const ty = Math.sin((ang + 90) * RAD) * (TABLE_RY * 0.78);
+                          return (
+                            <div key={pid} className="deal-fly-card"
+                              style={{
+                                "--tx": `${tx}px`,
+                                "--ty": `${ty}px`,
+                                animationDelay: `${seqIdx * 0.12}s`,
+                              }} />
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="shuffle-label">
+                      {dealStage === "shuffle" && "Shuffling Deck..."}
+                      {dealStage === "deal5"   && "Dealing 5 Cards..."}
+                      {dealStage === "deal4a"  && "Dealing 4 Cards..."}
+                      {dealStage === "deal4b"  && "Dealing Final 4 Cards..."}
+                    </div>
                   </div>
                 ) : (gs.currentTrick||[]).length === 0
                   ? (

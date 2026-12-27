@@ -136,6 +136,7 @@ function broadcastLobby(roomCode) {
 const TURN_TIMEOUT_MS = 7000;
 const TRICK_DISPLAY_MS = 1400;
 const TRICK_TEN_DISPLAY_MS = 2200;
+const DEAL_ANIMATION_MS = 4000;
 
 function clearTurnTimer(room) {
   if (!room) return;
@@ -641,8 +642,16 @@ function startGameForRoom(roomCode) {
     removedCards: room.game.removedCards,
   });
 
-  scheduleTurnTimer(roomCode);
   broadcastGameState(roomCode);
+
+  // Give clients 4s for shuffle + 5-4-4 dealing animation before starting the first 7s turn timer
+  room.turnDeadline = null;
+  setTimeout(() => {
+    const fresh = getRoom(roomCode);
+    if (!fresh || !fresh.game || fresh.phase !== "playing") return;
+    scheduleTurnTimer(roomCode);
+    broadcastGameState(roomCode);
+  }, DEAL_ANIMATION_MS);
   return true;
 }
 

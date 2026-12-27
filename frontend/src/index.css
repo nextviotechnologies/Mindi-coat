@@ -3445,6 +3445,40 @@ select {
   border: 1px solid rgba(240, 201, 107, 0.35);
 }
 
+.deal-fly-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.deal-fly-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 40px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #25528a, #11284a);
+  border: 1px solid #93c5fd;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+  animation: dealFlyOut 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes dealFlyOut {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, 0px))) scale(0.75) rotate(18deg);
+  }
+}
+
 /* ── 2-SECOND MINDI (10) CAPTURE PREVIEW ────────────────────── */
 .ten-preview-overlay {
   position: fixed;
