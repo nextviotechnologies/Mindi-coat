@@ -120,7 +120,9 @@ function beginDealAndTimers(roomCode) {
 
 function areAllHumansRotated(room) {
   if (!room) return true;
-  return Object.values(room.players).every(p => p.isBot || !p.connected || p.orientationReady !== false);
+  return Object.values(room.players).every(
+    p => p.isBot || !p.connected || p.orientationReady === true
+  );
 }
 
 function broadcastGameState(roomCode) {
@@ -709,8 +711,12 @@ io.on("connection", (socket) => {
     room.game = initGame(room.teamA, room.teamB, room.numDecks);
     room.phase = "playing";
     room.dealStarted = false;
-    room.waitingForRotation = false;
+    room.waitingForRotation = true;
     room.turnDeadline = null;
+
+    Object.values(room.players).forEach(p => {
+      if (!p.isBot) p.orientationReady = null;
+    });
 
     broadcastLobby(roomCode);
 
@@ -722,21 +728,15 @@ io.on("connection", (socket) => {
       removedCards: room.game.removedCards,
     });
 
-    // Brief 900ms grace window so mobile clients report orientation; if any mobile is in portrait, wait up to 20s before starting shuffle/deal
+    // Wait for every connected human player to report landscape/desktop orientation before shuffling
     broadcastGameState(roomCode);
     room.rotationWaitTimer = setTimeout(() => {
       const fresh = getRoom(roomCode);
       if (!fresh || !fresh.game || fresh.phase !== "playing" || fresh.dealStarted) return;
       if (areAllHumansRotated(fresh)) {
         beginDealAndTimers(roomCode);
-      } else {
-        fresh.waitingForRotation = true;
-        broadcastGameState(roomCode);
-        fresh.rotationWaitTimer = setTimeout(() => {
-          beginDealAndTimers(roomCode);
-        }, 20000);
       }
-    }, 900);
+    }, 1200);
     return true;
   }
 
@@ -748,7 +748,7 @@ io.on("connection", (socket) => {
     if (!player) return;
     player.orientationReady = Boolean(ready);
 
-    if (room.phase === "playing" && !room.dealStarted && room.waitingForRotation && areAllHumansRotated(room)) {
+    if (room.phase === "playing" && !room.dealStarted && areAllHumansRotated(room)) {
       beginDealAndTimers(roomCode);
     }
   });
