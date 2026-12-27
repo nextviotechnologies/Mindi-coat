@@ -12,13 +12,14 @@ function getOrCreatePlayerId() {
   return id;
 }
 
-export default function Home({ onJoined }) {
-  const [tab, setTab]           = useState("create");
+export default function Home({ onJoined, onOnlineStart }) {
+  const [tab, setTab]           = useState("online");
   const [name, setName]         = useState(() => sessionStorage.getItem("mindi_name") || "");
   const [roomCode, setRoomCode] = useState("");
   const [error, setError]       = useState("");
   const [showRules, setShowRules] = useState(false);
   const [loading, setLoading]   = useState(false);
+  const [searching, setSearching] = useState(null); // { roomCode, playerCount, playerLimit }
 
   // Auto-fill room code + switch to join tab if opened via invite link
   useEffect(() => {
@@ -86,6 +87,79 @@ export default function Home({ onJoined }) {
     socket.emit("join_room", { playerId, roomCode: roomCode.trim().toUpperCase(), name: trimmedName });
   };
 
+  const handlePlayOnline = async () => {
+    const trimmedName = name.trim();
+    if (!trimmedName) return setError("Enter your name");
+    setError("");
+    setLoading(true);
+    const playerId = getOrCreatePlayerId();
+
+    await connect();
+
+    let matchedSession = null;
+
+    const cleanup = () => {
+      socket.off("online_matched", onMatched);
+      socket.off("online_match_progress", onProgress);
+      socket.off("game_started", onStarted);
+      socket.off("error", onErr);
+    };
+
+    const onMatched = (data) => {
+      setLoading(false);
+      matchedSession = {
+        ...data,
+        name: trimmedName,
+        role: "player",
+      };
+      setSearching({
+        roomCode: data.roomCode,
+        playerCount: data.playerCount,
+        playerLimit: data.playerLimit,
+      });
+    };
+
+    const onProgress = (data) => {
+      setSearching(prev => prev && prev.roomCode === data.roomCode
+        ? { ...prev, playerCount: data.playerCount, playerLimit: data.playerLimit }
+        : prev
+      );
+    };
+
+    const onStarted = (startData) => {
+      cleanup();
+      setSearching(null);
+      if (onOnlineStart && matchedSession) {
+        onOnlineStart(matchedSession, startData);
+      }
+    };
+
+    const onErr = (msg) => {
+      cleanup();
+      setLoading(false);
+      setSearching(null);
+      setError(msg);
+    };
+
+    socket.on("online_matched", onMatched);
+    socket.on("online_match_progress", onProgress);
+    socket.on("game_started", onStarted);
+    socket.on("error", onErr);
+
+    socket.emit("play_online", { playerId, name: trimmedName });
+  };
+
+  const handleCancelOnline = () => {
+    if (searching?.roomCode) {
+      socket.emit("cancel_play_online", { roomCode: searching.roomCode });
+    }
+    socket.off("online_matched");
+    socket.off("online_match_progress");
+    socket.off("game_started");
+    setSearching(null);
+    setLoading(false);
+  };
+
   const handleSpectate = async () => {
     if (!roomCode.trim()) return setError("Enter room code");
     const trimmedName = name.trim() || "Spectator";
@@ -111,10 +185,10 @@ export default function Home({ onJoined }) {
           <span className="home-logo-sub">Card Game</span>
         </div>
         <div className="home-tabs">
-          {["create","join","spectate"].map(t => (
+          {["online","create","join","spectate"].map(t => (
             <button key={t} className={`home-tab${tab===t?" active":""}`}
-              onClick={() => { setTab(t); setError(""); }}>
-              {t==="create"?"Host a Game":t==="join"?"Join Room":"Spectate"}
+              onClick={() => { if (!searching) { setTab(t); setError(""); } }}>
+              {t==="online"?"Play Online":t==="create"?"Host":t==="join"?"Join":"Spectate"}
             </button>
           ))}
         </div>
@@ -122,10 +196,37 @@ export default function Home({ onJoined }) {
         <div className="home-field">
           <label className="home-label">Your Name</label>
           <input className="home-input" placeholder="Enter your name" value={name}
+            disabled={Boolean(searching)}
             onChange={e=>setName(e.target.value)}
-            onKeyDown={e=>{ if (e.key==="Enter") { if (tab==="create") handleCreate(); else if (tab==="join") handleJoin(); else handleSpectate(); } }}
+            onKeyDown={e=>{ if (e.key==="Enter") { if (tab==="online") handlePlayOnline(); else if (tab==="create") handleCreate(); else if (tab==="join") handleJoin(); else handleSpectate(); } }}
             maxLength={20} />
         </div>
+
+        {tab==="online" && <>
+          <div className="home-create-info">
+            <span className="home-create-icon">🌐</span>
+            <div>
+              <div className="home-create-title">
+                {searching ? `Finding Players (${searching.playerCount}/${searching.playerLimit})` : "Play Online Match"}
+              </div>
+              <div className="home-create-sub">
+                {searching
+                  ? "Matching with online players — bots will fill any empty seats in a few seconds..."
+                  : "Auto-matches with open online rooms or fills empty seats with smart bots"}
+              </div>
+            </div>
+          </div>
+          {searching ? (
+            <button className="home-btn" style={{ background: "rgba(224,92,92,0.2)", color: "#fca5a5", border: "1px solid rgba(224,92,92,0.4)" }}
+              onClick={handleCancelOnline}>
+              Cancel Search
+            </button>
+          ) : (
+            <button className="home-btn" onClick={handlePlayOnline} disabled={loading}>
+              {loading ? "Matching..." : "Play Online →"}
+            </button>
+          )}
+        </>}
 
         {tab==="create" && <>
           <div className="home-create-info">

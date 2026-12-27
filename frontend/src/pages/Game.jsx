@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import socket from "../socket";
 import Card from "../components/Card";
+import Avatar from "../components/Avatar";
 import useVoiceChat from "../hooks/useVoiceChat";
 
 function RemoteAudio({ stream, muted }) {
@@ -115,7 +116,7 @@ function PlayerSeat({ name, angle, isMe, isCurrentTurn, turnSecondsLeft, cardCou
     <div className={`pseat${isMe?" pseat-me":""}${isCurrentTurn?" pseat-active":""}`}
       style={{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}>
       <div className="pseat-avatar">
-        <span>{isBot ? "🤖" : getInitials(name)}</span>
+        <Avatar name={name} />
         {isMe && <span className="pseat-vip">YOU</span>}
         {isCurrentTurn && turnSecondsLeft !== null && (
           <span className="pseat-timer">{turnSecondsLeft}s</span>

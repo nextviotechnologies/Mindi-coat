@@ -120,7 +120,17 @@ export default function App() {
     setPage("home");
   };
 
-  if (page === "home")    return <Home onJoined={handleJoined} />;
+  const handleOnlineStart = (sessionData, startData) => {
+    setSession(sessionData);
+    sessionStorage.setItem("mindi_room", sessionData.roomCode);
+    sessionStorage.setItem("mindi_leader", String(Boolean(sessionData.isLeader)));
+    if (sessionData.playerId) sessionStorage.setItem("mindi_player_id", sessionData.playerId);
+    if (sessionData.name) sessionStorage.setItem("mindi_name", sessionData.name);
+    setGameStartData(startData);
+    setPage("game");
+  };
+
+  if (page === "home")    return <Home onJoined={handleJoined} onOnlineStart={handleOnlineStart} />;
   if (page === "lobby")   return <Lobby session={session} onGameStart={handleGameStart} onGoHome={handleGoHome} />;
   if (page === "game")    return <Game session={session} playerNames={gameStartData?.playerNames || {}} initialBotIds={gameStartData?.botIds || []} onGameOver={handleGameOver} onGoHome={handleGoHome} />;
   if (page === "results") return <Results result={gameResult} session={session} onPlayAgain={handlePlayAgain} onGoHome={handleGoHome} />;

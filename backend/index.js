@@ -509,6 +509,95 @@ io.on("connection", (socket) => {
     broadcastLobby(roomCode);
   });
 
+function startGameForRoom(roomCode) {
+  const room = getRoom(roomCode);
+  if (!room || room.phase !== "lobby") return false;
+
+  if (room.matchmakingTimer) {
+    clearTimeout(room.matchmakingTimer);
+    room.matchmakingTimer = null;
+  }
+
+  const slotsPerTeam = Math.floor(room.playerLimit / 2);
+
+  // If any existing player disconnected before start, let a bot play for them
+  Object.values(room.players).forEach(p => {
+    if (!p.connected) p.isBot = true;
+  });
+
+  // Keep only valid player IDs in team arrays
+  room.teamA = room.teamA.filter(id => room.players[id]);
+  room.teamB = room.teamB.filter(id => room.players[id]);
+
+  // Auto-assign any unassigned existing players into the smaller team
+  Object.keys(room.players).forEach(pid => {
+    if (!room.teamA.includes(pid) && !room.teamB.includes(pid)) {
+      if (room.teamA.length <= room.teamB.length && room.teamA.length < slotsPerTeam) {
+        room.teamA.push(pid);
+        room.players[pid].team = "A";
+      } else {
+        room.teamB.push(pid);
+        room.players[pid].team = "B";
+      }
+    }
+  });
+
+  // Keep teams balanced even if host manually overfilled one team
+  while (room.teamA.length > slotsPerTeam) {
+    const moved = room.teamA.pop();
+    room.teamB.push(moved);
+    room.players[moved].team = "B";
+  }
+  while (room.teamB.length > slotsPerTeam) {
+    const moved = room.teamB.pop();
+    room.teamA.push(moved);
+    room.players[moved].team = "A";
+  }
+
+  // Fill any missing slots with auto-playing players using random names
+  const usedNames = new Set(Object.values(room.players).map(p => (p.name || "").toLowerCase()));
+  let botNum = 1;
+  while (room.teamA.length < slotsPerTeam || room.teamB.length < slotsPerTeam) {
+    const botId = `bot_${Date.now()}_${botNum}`;
+    const team = room.teamA.length <= room.teamB.length ? "A" : "B";
+    room.players[botId] = {
+      id: botId,
+      name: pickRandomName(usedNames),
+      socketId: null,
+      team,
+      connected: true,
+      isLeader: false,
+      isBot: true,
+    };
+    if (team === "A") room.teamA.push(botId);
+    else room.teamB.push(botId);
+    botNum++;
+  }
+
+  if (room.teamA.length !== room.teamB.length) return false;
+
+  const playerNames = Object.fromEntries(
+    Object.values(room.players).map(p => [p.id, p.name])
+  );
+  const botIds = Object.values(room.players).filter(p => p.isBot).map(p => p.id);
+
+  room.game = initGame(room.teamA, room.teamB, room.numDecks);
+  room.phase = "playing";
+
+  broadcastLobby(roomCode);
+
+  io.to(roomCode).emit("game_started", {
+    playerNames,
+    botIds,
+    hukumHolderName: room.players[room.game.hukumHolderId]?.name,
+    removedCards: room.game.removedCards,
+  });
+
+  scheduleTurnTimer(roomCode);
+  broadcastGameState(roomCode);
+  return true;
+}
+
   // ── START GAME ───────────────────────────────────────────────
   socket.on("start_game", ({ roomCode }) => {
     const room = getRoom(roomCode);
@@ -517,85 +606,118 @@ io.on("connection", (socket) => {
     const player = Object.values(room.players).find(p => p.socketId === socket.id);
     if (!player?.isLeader) return socket.emit("error", "Only leader can start");
 
-    const slotsPerTeam = Math.floor(room.playerLimit / 2);
+    const started = startGameForRoom(roomCode);
+    if (!started) return socket.emit("error", "Teams must be equal size");
+  });
 
-    // If any existing player disconnected before start, let a bot play for them
-    Object.values(room.players).forEach(p => {
-      if (!p.connected) p.isBot = true;
-    });
+  // ── PLAY ONLINE (Quick Random Matchmaking + Bot Fallback) ────
+  socket.on("play_online", ({ playerId, name }) => {
+    if (!name?.trim()) return socket.emit("error", "Name is required");
+    const uid = makePlayerId(playerId);
+    const cleanName = name.trim().slice(0, 20);
 
-    // Keep only valid player IDs in team arrays
-    room.teamA = room.teamA.filter(id => room.players[id]);
-    room.teamB = room.teamB.filter(id => room.players[id]);
+    // Find open public rooms, prioritizing rooms closest to full (1, 2, or 3 missing)
+    const candidates = Object.values(rooms)
+      .filter(r => r.isPublic && r.phase === "lobby" && Object.keys(r.players).length < r.playerLimit)
+      .sort((a, b) => Object.keys(b.players).length - Object.keys(a.players).length);
 
-    // Auto-assign any unassigned existing players into the smaller team
-    Object.keys(room.players).forEach(pid => {
-      if (!room.teamA.includes(pid) && !room.teamB.includes(pid)) {
-        if (room.teamA.length <= room.teamB.length && room.teamA.length < slotsPerTeam) {
-          room.teamA.push(pid);
-          room.players[pid].team = "A";
-        } else {
-          room.teamB.push(pid);
-          room.players[pid].team = "B";
-        }
+    let room = candidates[0];
+    let isLeader = false;
+
+    if (room) {
+      if (!room.players[uid]) {
+        const team = room.teamA.length <= room.teamB.length ? "A" : "B";
+        room.players[uid] = {
+          id: uid, name: cleanName, socketId: socket.id,
+          team, connected: true, isLeader: false, isBot: false,
+        };
+        if (team === "A") room.teamA.push(uid);
+        else room.teamB.push(uid);
+      } else {
+        room.players[uid].socketId = socket.id;
+        room.players[uid].connected = true;
       }
-    });
-
-    // Keep teams balanced even if host manually overfilled one team
-    while (room.teamA.length > slotsPerTeam) {
-      const moved = room.teamA.pop();
-      room.teamB.push(moved);
-      room.players[moved].team = "B";
-    }
-    while (room.teamB.length > slotsPerTeam) {
-      const moved = room.teamB.pop();
-      room.teamA.push(moved);
-      room.players[moved].team = "A";
-    }
-
-    // Fill any missing slots with auto-playing players using random names
-    const usedNames = new Set(Object.values(room.players).map(p => (p.name || "").toLowerCase()));
-    let botNum = 1;
-    while (room.teamA.length < slotsPerTeam || room.teamB.length < slotsPerTeam) {
-      const botId = `bot_${Date.now()}_${botNum}`;
-      const team = room.teamA.length <= room.teamB.length ? "A" : "B";
-      room.players[botId] = {
-        id: botId,
-        name: pickRandomName(usedNames),
-        socketId: null,
-        team,
-        connected: true,
-        isLeader: false,
-        isBot: true,
+    } else {
+      const roomCode = generateCode();
+      isLeader = true;
+      room = {
+        code: roomCode,
+        isPublic: true,
+        playerLimit: 4,
+        numDecks: 1,
+        phase: "lobby",
+        players: {
+          [uid]: {
+            id: uid, name: cleanName, socketId: socket.id,
+            team: "A", connected: true, isLeader: true, isBot: false,
+          },
+        },
+        spectators: {},
+        teamA: [uid],
+        teamB: [],
+        game: null,
+        chat: [],
+        matchmakingTimer: null,
       };
-      if (team === "A") room.teamA.push(botId);
-      else room.teamB.push(botId);
-      botNum++;
+      rooms[roomCode] = room;
+
+      // Auto-fill remaining slots with bots after 8s if not enough human players joined
+      room.matchmakingTimer = setTimeout(() => {
+        const fresh = getRoom(roomCode);
+        if (!fresh || fresh.phase !== "lobby") return;
+        const connectedCount = Object.values(fresh.players).filter(p => p.connected && !p.isBot).length;
+        if (connectedCount === 0) {
+          delete rooms[roomCode];
+          return;
+        }
+        startGameForRoom(roomCode);
+      }, 8000);
     }
 
-    if (room.teamA.length !== room.teamB.length) {
-      return socket.emit("error", "Teams must be equal size");
-    }
-
-    const playerNames = Object.fromEntries(
-      Object.values(room.players).map(p => [p.id, p.name])
-    );
-    const botIds = Object.values(room.players).filter(p => p.isBot).map(p => p.id);
-
-    room.game = initGame(room.teamA, room.teamB, room.numDecks);
-    room.phase = "playing";
-
-    broadcastLobby(roomCode);
-
-    io.to(roomCode).emit("game_started", {
-      playerNames,
-      botIds,
-      hukumHolderName: room.players[room.game.hukumHolderId]?.name,
-      removedCards: room.game.removedCards,
+    socket.join(room.code);
+    const playerCount = Object.keys(room.players).length;
+    socket.emit("online_matched", {
+      roomCode: room.code,
+      playerId: uid,
+      isLeader: Boolean(room.players[uid]?.isLeader),
+      playerCount,
+      playerLimit: room.playerLimit,
     });
+    io.to(room.code).emit("online_match_progress", {
+      roomCode: room.code,
+      playerCount,
+      playerLimit: room.playerLimit,
+    });
+    broadcastLobby(room.code);
 
-    scheduleTurnTimer(roomCode);
-    broadcastGameState(roomCode);
+    if (playerCount >= room.playerLimit) {
+      startGameForRoom(room.code);
+    }
+  });
+
+  socket.on("cancel_play_online", ({ roomCode }) => {
+    const room = getRoom(roomCode);
+    if (!room || !room.isPublic || room.phase !== "lobby") return;
+    const player = Object.values(room.players).find(p => p.socketId === socket.id);
+    if (!player) return;
+
+    socket.leave(roomCode);
+    delete room.players[player.id];
+    room.teamA = room.teamA.filter(id => id !== player.id);
+    room.teamB = room.teamB.filter(id => id !== player.id);
+
+    const remaining = Object.keys(room.players).length;
+    if (remaining === 0) {
+      if (room.matchmakingTimer) clearTimeout(room.matchmakingTimer);
+      delete rooms[roomCode];
+    } else {
+      io.to(roomCode).emit("online_match_progress", {
+        roomCode,
+        playerCount: remaining,
+        playerLimit: room.playerLimit,
+      });
+      broadcastLobby(roomCode);
+    }
   });
 
   // ── INSTANT STATE SYNC (prevents stuck loading screen) ───────
