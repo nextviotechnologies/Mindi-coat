@@ -135,6 +135,7 @@ function broadcastLobby(roomCode) {
 
 const TURN_TIMEOUT_MS = 7000;
 const TRICK_DISPLAY_MS = 1400;
+const TRICK_TEN_DISPLAY_MS = 2200;
 
 function clearTurnTimer(room) {
   if (!room) return;
@@ -203,6 +204,8 @@ function executeCardPlay(roomCode, playerId, card, playerName) {
 
   // Keep all cards of a completed trick visible on the table briefly before clearing
   if (room.game.lastEvent?.type === "trick_complete" && room.game.lastEvent.trick?.length) {
+    const hasTen = (room.game.lastEvent.tensCollected || 0) > 0;
+    const delayMs = hasTen ? TRICK_TEN_DISPLAY_MS : TRICK_DISPLAY_MS;
     room.displayTrick = room.game.lastEvent.trick;
     broadcastGameState(roomCode);
     room.trickDisplayTimer = setTimeout(() => {
@@ -211,7 +214,7 @@ function executeCardPlay(roomCode, playerId, card, playerName) {
       clearTrickDisplayTimer(fresh);
       scheduleTurnTimer(roomCode);
       broadcastGameState(roomCode);
-    }, TRICK_DISPLAY_MS);
+    }, delayMs);
     return result;
   }
 

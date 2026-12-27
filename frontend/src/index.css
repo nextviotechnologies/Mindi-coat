@@ -3392,6 +3392,120 @@ select {
   }
 }
 
+/* ── SHUFFLE & DEAL ANIMATION ────────────────────────────────── */
+.shuffle-anim-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 15;
+}
+
+.shuffle-cards-stack {
+  position: relative;
+  width: 56px;
+  height: 62px;
+}
+
+.shuffle-card {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 38px;
+  height: 54px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #25528a, #11284a);
+  border: 1.5px solid #60a5fa;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.shuffle-card.sc-1 { animation: shuffleLeft 0.38s ease-in-out infinite alternate; }
+.shuffle-card.sc-2 { animation: shuffleRight 0.38s ease-in-out infinite alternate; }
+.shuffle-card.sc-3 { animation: shuffleLeft 0.38s ease-in-out 0.14s infinite alternate; }
+.shuffle-card.sc-4 { animation: shuffleRight 0.38s ease-in-out 0.14s infinite alternate; }
+
+@keyframes shuffleLeft {
+  from { transform: translateX(0) rotate(0deg); }
+  to   { transform: translateX(-22px) rotate(-14deg); }
+}
+
+@keyframes shuffleRight {
+  from { transform: translateX(0) rotate(0deg); }
+  to   { transform: translateX(22px) rotate(14deg); }
+}
+
+.shuffle-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #fde68a;
+  background: rgba(6, 22, 14, 0.82);
+  padding: 2px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(240, 201, 107, 0.35);
+}
+
+/* ── 2-SECOND MINDI (10) CAPTURE PREVIEW ────────────────────── */
+.ten-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: fadeInBg 0.2s ease;
+}
+
+.ten-preview-cardbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px;
+  border-radius: 16px;
+  background: rgba(6, 22, 29, 0.92);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+  animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ten-preview-overlay.win .ten-preview-cardbox {
+  border: 2px solid #4ade80;
+  box-shadow: 0 0 32px rgba(74, 222, 128, 0.4), 0 18px 50px rgba(0, 0, 0, 0.7);
+}
+
+.ten-preview-overlay.lose .ten-preview-cardbox {
+  border: 2px solid #f87171;
+  box-shadow: 0 0 32px rgba(248, 113, 113, 0.35), 0 18px 50px rgba(0, 0, 0, 0.7);
+}
+
+.ten-preview-title {
+  font-family: 'Cinzel', 'DM Serif Display', serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #fde68a;
+  letter-spacing: 0.6px;
+}
+
+.ten-preview-overlay.lose .ten-preview-title {
+  color: #fca5a5;
+}
+
+.ten-preview-cards {
+  display: flex;
+  gap: 8px;
+}
+
+.ten-preview-cards button {
+  opacity: 1 !important;
+}
+
+.ten-preview-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 /* ── VOICE CHAT CONTROLS ────────────────────────────────────── */
 .voice-speaker-btn.muted {
   border-color: rgba(248, 113, 113, 0.45);

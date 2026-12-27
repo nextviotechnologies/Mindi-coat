@@ -3,6 +3,14 @@ import socket from "../socket";
 import Card from "../components/Card";
 import Avatar from "../components/Avatar";
 import useVoiceChat from "../hooks/useVoiceChat";
+import {
+  unlockAudio,
+  playShuffleSound,
+  playCardSound,
+  playTrickWinSound,
+  playMindiWinFanfare,
+  playMindiLoseSound,
+} from "../utils/soundEffects";
 
 function RemoteAudio({ stream, muted }) {
   const ref = useRef(null);
@@ -190,8 +198,14 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [rotateToast, setRotateToast]       = useState(null);
   const [dragCard, setDragCard]             = useState(null); // { id, startX, startY, deltaY }
   const [turnSecondsLeft, setTurnSecondsLeft] = useState(null);
-  const chatRef      = useRef();
-  const countdownRef = useRef();
+  const [shuffling, setShuffling]             = useState(false);
+  const [tenPreview, setTenPreview]           = useState(null); // { cards, winTeam, winnerName, isMyWin }
+  const chatRef         = useRef();
+  const countdownRef    = useRef();
+  const gsRef           = useRef(null);
+  const speakerMutedRef = useRef(false);
+  const shuffleShownRef = useRef(false);
+  const tenPreviewTimer = useRef(null);
 
   const {
     voiceActive,
@@ -208,6 +222,16 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
     playerId: session.playerId,
     playerName: session.name,
   });
+
+  useEffect(() => {
+    speakerMutedRef.current = speakerMuted;
+  }, [speakerMuted]);
+
+  useEffect(() => {
+    const onUnlock = () => unlockAudio();
+    window.addEventListener("pointerdown", onUnlock, { passive: true });
+    return () => window.removeEventListener("pointerdown", onUnlock);
+  }, []);
 
   useEffect(() => {
     const onResize = () => {
@@ -275,16 +299,59 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
 
   useEffect(() => {
     socket.on("game_state", s => {
+      gsRef.current = s;
       setGs(s);
       setPaused(null);
       if (s?.playerNames) {
         setNamesMap(prev => ({ ...prev, ...s.playerNames }));
+      }
+      if (
+        !shuffleShownRef.current &&
+        s &&
+        (s.wonCards?.A?.length || 0) === 0 &&
+        (s.wonCards?.B?.length || 0) === 0 &&
+        (s.currentTrick?.length || 0) === 0
+      ) {
+        shuffleShownRef.current = true;
+        setShuffling(true);
+        if (!speakerMutedRef.current) playShuffleSound();
+        setTimeout(() => setShuffling(false), 1400);
       }
     });
     socket.on("game_event", ev => {
       setEvent(ev);
       if (ev?.playerNames) {
         setNamesMap(prev => ({ ...prev, ...ev.playerNames }));
+      }
+      if (ev?.type === "card_played") {
+        if (!speakerMutedRef.current) playCardSound();
+      } else if (ev?.type === "trick_complete") {
+        const curGs = gsRef.current;
+        const myTeam = curGs?.teamA?.includes(session.playerId)
+          ? "A"
+          : curGs?.teamB?.includes(session.playerId)
+            ? "B"
+            : null;
+        const isMyWin = !myTeam || myTeam === ev.winTeam;
+
+        if ((ev.tensCollected || 0) > 0) {
+          const wonTens = (ev.trick || []).map(t => t.card).filter(c => c?.rank === "10");
+          setTenPreview({
+            cards: wonTens,
+            winTeam: ev.winTeam,
+            winnerName: ev.winnerName,
+            isMyWin,
+          });
+          clearTimeout(tenPreviewTimer.current);
+          tenPreviewTimer.current = setTimeout(() => setTenPreview(null), 2000);
+
+          if (!speakerMutedRef.current) {
+            if (isMyWin) playMindiWinFanfare();
+            else playMindiLoseSound();
+          }
+        } else {
+          if (!speakerMutedRef.current) playTrickWinSound();
+        }
       }
       setTimeout(() => setEvent(null), 2800);
     });
@@ -581,7 +648,17 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 </svg>
               </div>
               <div className="trick-center">
-                {(gs.currentTrick||[]).length === 0
+                {shuffling ? (
+                  <div className="shuffle-anim-box">
+                    <div className="shuffle-cards-stack">
+                      <div className="shuffle-card sc-1" />
+                      <div className="shuffle-card sc-2" />
+                      <div className="shuffle-card sc-3" />
+                      <div className="shuffle-card sc-4" />
+                    </div>
+                    <div className="shuffle-label">Shuffling &amp; Dealing...</div>
+                  </div>
+                ) : (gs.currentTrick||[]).length === 0
                   ? (
                     <div className={`center-turn-medallion${isMyTurn ? " my-turn" : ""}`}>
                       <span className="medallion-crown">👑</span>
@@ -678,6 +755,25 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
             <button className="rotate-required-btn" onClick={handleToggleRotate}>
               ↻ Rotate to Landscape
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── 2-SECOND MINDI (10) CAPTURE PREVIEW OVERLAY ── */}
+      {tenPreview && (
+        <div className={`ten-preview-overlay${tenPreview.isMyWin ? " win" : " lose"}`}>
+          <div className="ten-preview-cardbox">
+            <div className="ten-preview-title">
+              {tenPreview.isMyWin
+                ? `🎉 Team ${tenPreview.winTeam} Captured 10!`
+                : `😔 Team ${tenPreview.winTeam} Took 10!`}
+            </div>
+            <div className="ten-preview-cards">
+              {tenPreview.cards.map((c, idx) => (
+                <Card key={idx} card={c} size="md" isTrump={Boolean(gs.hukumRevealed && gs.hukumSuit && c.suit === gs.hukumSuit)} disabled />
+              ))}
+            </div>
+            <div className="ten-preview-sub">Won by {tenPreview.winnerName}</div>
           </div>
         </div>
       )}
