@@ -1,6 +1,17 @@
 import { useState, useEffect, useRef } from "react";
 import socket from "../socket";
 import Card from "../components/Card";
+import useVoiceChat from "../hooks/useVoiceChat";
+
+function RemoteAudio({ stream, muted }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current && stream) {
+      ref.current.srcObject = stream;
+    }
+  }, [stream]);
+  return <audio ref={ref} autoPlay playsInline muted={muted} style={{ display: "none" }} />;
+}
 
 // ── GAME LOGIC (UNTOUCHED) ────────────────────────────────────
 function getLegalCards(hand, currentTrick, hukumRevealed, hukumSuit, hukumJustRevealed=false) {
@@ -40,51 +51,59 @@ function sortHand(hand, mode, hukumSuit) {
 }
 
 // ── WON PILE ──────────────────────────────────────────────────
-function WonPile({ cards, teamLabel, teamColor, n }) {
+function WonPile({ cards, teamLabel, teamColor, variant, n, prefix }) {
   const cardsPerTrick = n || 4;
   const allCards = cards || [];
   const tricks = [];
   for (let i = 0; i < allCards.length; i += cardsPerTrick)
     tricks.push(allCards.slice(i, i + cardsPerTrick));
   const totalTens = allCards.filter(c => c.rank === "10").length;
+  const emptyCount = Math.max(0, 5 - tricks.length);
 
   return (
-    <div className="wonpile">
+    <div className={`wonpile wonpile-${variant}`}>
       <div className="wonpile-header" style={{ color: teamColor }}>
-        {teamLabel}
-        <span className="wonpile-score">{totalTens}🔟 · {tricks.length}T</span>
+        <span>{teamLabel}</span>
+        <span className="wonpile-score">{prefix}: {totalTens}🔟 · {tricks.length}T</span>
       </div>
-      {tricks.length === 0 ? (
-        <div className="wonpile-empty">No tricks yet</div>
-      ) : (
-        <div className="wonpile-tricks-row">
-          {tricks.map((trick, ti) => {
-            const tens = trick.filter(c => c.rank === "10");
-            return (
-              <div key={ti} className="wonpile-trick-slot">
-                <div className="wonpile-trick-back" />
-                {tens.length > 0 && (
-                  <div className="wonpile-trick-tens">
-                    {tens.map((card, ki) => (
-                      <div key={ki} className="wonpile-trick-ten"
-                        style={{ marginLeft: ki===0?0:-10, zIndex: ki+1,
-                          color: RED_SUITS.includes(card.suit) ? "#c0392b" : "#111" }}>
-                        <span className="wtt-suit">{card.suit}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <div className="wonpile-tricks-row">
+        {tricks.map((trick, ti) => {
+          const tens = trick.filter(c => c.rank === "10");
+          return (
+            <div key={ti} className="wonpile-trick-slot">
+              <div className="wonpile-trick-back" />
+              {tens.length > 0 && (
+                <div className="wonpile-trick-tens">
+                  {tens.map((card, ki) => (
+                    <div key={ki} className="wonpile-trick-ten"
+                      style={{ marginLeft: ki===0?0:-10, zIndex: ki+1,
+                        color: RED_SUITS.includes(card.suit) ? "#c0392b" : "#111" }}>
+                      <span className="wtt-ten-num">10</span>
+                      <span className="wtt-suit">{card.suit}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {Array.from({ length: emptyCount }).map((_, ei) => (
+          <div key={`e-${ei}`} className="wonpile-trick-slot empty-slot" />
+        ))}
+      </div>
     </div>
   );
 }
 
 // ── PLAYER SEAT ───────────────────────────────────────────────
-function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder, hukumRevealed, tableR, seatOffset, isSpectator }) {
+function getInitials(name) {
+  if (!name) return "?";
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder, hukumRevealed, tableR, seatOffset, isSpectator, isBot }) {
   const RAD  = Math.PI / 180;
   const seatR = tableR + seatOffset;
   // +90° puts angle 0 ("You") at the BOTTOM of the table, partner at TOP, opponents LEFT & RIGHT
@@ -94,6 +113,10 @@ function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder
   return (
     <div className={`pseat${isMe?" pseat-me":""}${isCurrentTurn?" pseat-active":""}`}
       style={{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}>
+      <div className="pseat-avatar">
+        <span>{isBot ? "🤖" : getInitials(name)}</span>
+        {isMe && <span className="pseat-vip">YOU</span>}
+      </div>
       <div className="pseat-name">
         {isCurrentTurn && <span className="pseat-dot" />}
         <span className="pseat-label">{isMe ? `${name} (You)` : name}</span>
@@ -102,7 +125,7 @@ function PlayerSeat({ name, angle, isMe, isCurrentTurn, cardCount, isHukumHolder
       {!isMe && !isSpectator && (
         <div className="pseat-cards">
           {Array.from({ length: Math.min(cardCount||0, 6) }).map((_, i) => (
-            <div key={i} className="pseat-cardback" style={{ marginLeft: i===0?0:-9, zIndex: i }} />
+            <div key={i} className="pseat-cardback" style={{ marginLeft: i===0?0:-7, zIndex: i }} />
           ))}
           {(cardCount||0) > 6 && <span className="pseat-cardcount">+{cardCount-6}</span>}
         </div>
@@ -150,14 +173,53 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
     Object.fromEntries((initialBotIds || []).map(id => [id, true]))
   );
   const [vw, setVw]                         = useState(() => typeof window !== "undefined" ? window.innerWidth : 1024);
+  const [vh, setVh]                         = useState(() => typeof window !== "undefined" ? window.innerHeight : 768);
+  const [rotateToast, setRotateToast]       = useState(null);
   const chatRef      = useRef();
   const countdownRef = useRef();
 
+  const {
+    voiceActive,
+    micMuted,
+    speakerMuted,
+    voicePeers,
+    remoteStreams,
+    voiceError,
+    toggleMic,
+    leaveVoice,
+    toggleSpeaker,
+  } = useVoiceChat({
+    roomCode: session.roomCode,
+    playerId: session.playerId,
+    playerName: session.name,
+  });
+
   useEffect(() => {
-    const onResize = () => setVw(window.innerWidth);
+    const onResize = () => {
+      setVw(window.innerWidth);
+      setVh(window.innerHeight);
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  const handleToggleRotate = async () => {
+    const isCurrentlyLandscape = vw > vh;
+    const target = isCurrentlyLandscape ? "portrait" : "landscape";
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock(target);
+        return;
+      }
+    } catch {
+      // Fallback for browsers (like iOS Safari) that block programmatic orientation lock
+    }
+    setRotateToast(`Rotate your phone to switch to ${target === "landscape" ? "Landscape" : "Portrait"}`);
+    setTimeout(() => setRotateToast(null), 2800);
+  };
 
   const showHukumOverlay = (card, playerName, suit) => {
     setHukumReveal({ card, playerName, suit });
@@ -245,12 +307,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const n               = gs.n || 4;
   const wonCards        = gs.wonCards || { A:[], B:[] };
 
-  const myIdx      = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
-  const isSmall    = vw <= 400;
-  const isMobile   = vw <= 680;
-  const TABLE_R    = isSmall ? 68 : isMobile ? 80 : 110;
-  const SEAT_OFF   = isSmall ? 38 : isMobile ? 44 : 58;
-  const angleFor   = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
+  const myIdx       = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
+  const isLandscape = vh <= 520 && vw > vh;
+  const isSmall     = vw <= 400;
+  const isMobile    = vw <= 680;
+  const TABLE_R     = isLandscape ? 64 : isSmall ? 68 : isMobile ? 80 : 112;
+  const SEAT_OFF    = isLandscape ? 32 : isSmall ? 40 : isMobile ? 46 : 60;
+  const angleFor    = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (shared between desktop right panel and mobile bottom panel)
   const SORT_MODES = [
@@ -295,8 +358,11 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
             Select a card to play
           </div>
         ) : (
-          <div className="wait-turn">
-            Waiting for <strong>{currentTurnName}</strong>
+          <div className="wait-turn-pill">
+            <span>Waiting for <strong>{currentTurnName}</strong></span>
+            <span className="wait-progress-track">
+              <span className="wait-progress-fill" />
+            </span>
           </div>
         )}
       </div>
@@ -344,22 +410,47 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         </div>
       )}
 
+      {/* ── REMOTE VOICE AUDIO STREAMS ── */}
+      {Object.entries(remoteStreams).map(([sid, stream]) => (
+        <RemoteAudio key={sid} stream={stream} muted={speakerMuted} />
+      ))}
+
       {/* ── TOP BAR ── */}
       <div className="game-topbar">
-        <span className="game-topbar-title">MINDI</span>
-        <div className="topbar-scores">
-          <span className="score-pill team-a">A: {gs.tens?.A||0}🔟 · {gs.tricks?.A||0}T</span>
-          <span className="score-pill team-b">B: {gs.tens?.B||0}🔟 · {gs.tricks?.B||0}T</span>
-        </div>
-        <div className="topbar-actions">
-          <span className="game-room-code">{session.roomCode}</span>
+        <div className="topbar-left">
           {/* Leader: End Game only. Non-leader: Leave Game only. */}
           {session.isLeader
             ? <button className="end-game-btn" onClick={() => setShowEndConfirm(true)}>End Game</button>
-            : <button className="end-game-btn" style={{background:"transparent",color:"var(--red)",borderColor:"var(--red)"}} onClick={handleLeaveGame}>Leave Game</button>
+            : <button className="end-game-btn" onClick={handleLeaveGame}>Leave Game</button>
           }
+          <button
+            className={`topbar-icon-btn voice-speaker-btn${speakerMuted ? " muted" : ""}`}
+            onClick={toggleSpeaker}
+            title={speakerMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}
+            aria-label={speakerMuted ? "Unmute Voice Audio" : "Mute Voice Audio"}>
+            {speakerMuted ? "🔇" : "🔊"}
+          </button>
+        </div>
+
+        <div className="topbar-brand">
+          <span className="topbar-crown">👑</span>
+          <span className="game-topbar-title">MINDI</span>
+          <span className="game-topbar-sub">COAT</span>
+        </div>
+
+        <div className="topbar-actions">
+          <span className="game-room-code">{session.roomCode}</span>
+          <button
+            className="topbar-icon-btn rotate-btn"
+            onClick={handleToggleRotate}
+            title="Rotate Screen (Portrait / Landscape)"
+            aria-label="Rotate Screen">
+            ↻
+          </button>
         </div>
       </div>
+
+      {rotateToast && <div className="rotate-toast">📱 {rotateToast}</div>}
 
       {paused && <div className="pause-banner">⏸ {paused}</div>}
 
@@ -371,8 +462,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
 
           {/* Won piles — clean bar above the table */}
           <div className="wonpiles-row">
-            <WonPile cards={wonCards.A} teamLabel="Team A" teamColor="var(--blue)" n={n} />
-            <WonPile cards={wonCards.B} teamLabel="Team B" teamColor="var(--green)" n={n} />
+            <WonPile cards={wonCards.A} teamLabel="TEAM A" teamColor="var(--blue)" variant="a" prefix="A" n={n} />
+            <WonPile cards={wonCards.B} teamLabel="TEAM B" teamColor="var(--accent)" variant="b" prefix="B" n={n} />
           </div>
 
           {/* Round table scene */}
@@ -382,28 +473,60 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
               style={{ width:TABLE_R*2+16, height:TABLE_R*2+16,
                 position:"absolute", top:"50%", left:"50%",
                 transform:"translate(-50%,-50%)", borderRadius:"50%" }}>
+              {/* Decorative Mandala Watermark */}
+              <div className="felt-mandala" aria-hidden="true">
+                <svg viewBox="0 0 200 200" fill="none" stroke="#f0c96b" strokeWidth="1.1">
+                  <circle cx="100" cy="100" r="88" strokeDasharray="4 4" />
+                  <circle cx="100" cy="100" r="68" />
+                  <circle cx="100" cy="100" r="44" strokeDasharray="3 3" />
+                  <circle cx="100" cy="100" r="22" />
+                  {[0, 30, 60, 90, 120, 150].map(deg => (
+                    <g key={deg} transform={`rotate(${deg} 100 100)`}>
+                      <ellipse cx="100" cy="100" rx="18" ry="74" />
+                    </g>
+                  ))}
+                </svg>
+              </div>
               {/* Hukum badge on the felt — only shown after reveal */}
               {gs.hukumRevealed && gs.hukumSuit && (
                 <div className="felt-hukum-badge">
                   <span className="felt-hukum-label">HUKUM</span>
-                  <span className="felt-hukum-suit">{gs.hukumSuit}</span>
+                  <span className="felt-hukum-suit" style={{ color: RED_SUITS.includes(gs.hukumSuit) ? "#c0392b" : "#111" }}>
+                    {gs.hukumSuit}
+                  </span>
                 </div>
               )}
               <div className="trick-center">
                 {(gs.currentTrick||[]).length === 0
                   ? <span className="trick-empty-label">—</span>
-                  : <div className="trick-cards-grid">
-                      {(gs.currentTrick||[]).map((t,i) => (
-                        <div key={i}><Card card={t.card} size="sm" disabled /></div>
-                      ))}
+                  : <div className="trick-cards-radial">
+                      {(gs.currentTrick||[]).map((t, i) => {
+                        const seqIdx = sequence.indexOf(t.playerId);
+                        const angle  = seqIdx >= 0 ? angleFor(seqIdx) : i * (360 / Math.max(n, 1));
+                        const RAD    = Math.PI / 180;
+                        const cardR  = TABLE_R * 0.43;
+                        const cx     = Math.cos((angle + 90) * RAD) * cardR;
+                        const cy     = Math.sin((angle + 90) * RAD) * cardR;
+                        return (
+                          <div key={t.playerId || i} className="trick-card-slot"
+                            style={{
+                              transform: `translate(calc(-50% + ${cx}px), calc(-50% + ${cy}px)) rotate(${angle}deg)`,
+                              zIndex: i + 2,
+                            }}>
+                            <Card card={t.card} size="sm" disabled />
+                          </div>
+                        );
+                      })}
                     </div>
                 }
-                {event && <div className="table-event-text">{formatEvent(event)}</div>}
-                <div className="table-turn-text">
-                  {paused ? "⏸ Paused"
-                    : isMyTurn
-                      ? <span style={{color:"var(--accent)",fontWeight:700}}>Your turn!</span>
-                      : <span>{currentTurnName}</span>}
+                <div className="trick-status-box">
+                  {event && <div className="table-event-text">{formatEvent(event)}</div>}
+                  <div className="table-turn-text">
+                    {paused ? "⏸ Paused"
+                      : isMyTurn
+                        ? <span style={{color:"var(--accent)",fontWeight:700}}>Your turn!</span>
+                        : <span>{currentTurnName}</span>}
+                  </div>
                 </div>
               </div>
             </div>
@@ -445,6 +568,26 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
           {handUI}
         </div>
       )}
+
+      {/* ── MOBILE VOICE MIC FAB (bottom-left, matching screenshot) ── */}
+      <div className="voice-fab-group">
+        <button
+          className={`voice-mic-fab${voiceActive ? (micMuted ? " muted" : " active") : ""}`}
+          onClick={toggleMic}
+          title={!voiceActive ? "Join Voice Chat" : micMuted ? "Unmute Mic" : "Mute Mic"}
+          aria-label="Voice Chat Mic">
+          <span>{!voiceActive ? "🎙️" : micMuted ? "🔇" : "🎙️"}</span>
+          <span className="voice-mic-label">
+            {!voiceActive ? "Voice" : micMuted ? "Muted" : `Live${voicePeers.length ? ` (${voicePeers.length + 1})` : ""}`}
+          </span>
+        </button>
+        {voiceActive && (
+          <button className="voice-leave-fab" onClick={leaveVoice} title="Leave Voice Chat" aria-label="Leave Voice Chat">
+            ✕
+          </button>
+        )}
+      </div>
+      {voiceError && <div className="rotate-toast">🎙️ {voiceError}</div>}
 
       {/* ── MOBILE CHAT BUTTON (floating, hidden on desktop) ── */}
       <button className={`mobile-chat-fab${unread?" fab-unread":""}`}

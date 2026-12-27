@@ -400,6 +400,10 @@ io.on("connection", (socket) => {
     const uid = player.id;
 
     socket.leave(roomCode);
+    if (room.voicePeers?.[socket.id]) {
+      delete room.voicePeers[socket.id];
+      io.to(roomCode).emit("voice_peer_left", { socketId: socket.id });
+    }
     
     if (room.phase === "lobby") {
         delete room.players[uid];
@@ -675,11 +679,62 @@ io.on("connection", (socket) => {
     io.to(roomCode).emit("chat_message", msg);
   });
 
+  // ── VOICE CHAT (WebRTC Signaling) ────────────────────────────
+  socket.on("voice_join", ({ roomCode, playerId, name, muted }) => {
+    const room = getRoom(roomCode);
+    if (!room) return;
+    if (!room.voicePeers) room.voicePeers = {};
+
+    const existingPeers = Object.values(room.voicePeers).filter(p => p.socketId !== socket.id);
+    socket.emit("voice_peers", { peers: existingPeers });
+
+    const peerInfo = { socketId: socket.id, playerId, name: name || "Player", muted: !!muted };
+    room.voicePeers[socket.id] = peerInfo;
+    socket.to(roomCode).emit("voice_peer_joined", peerInfo);
+  });
+
+  socket.on("voice_leave", ({ roomCode }) => {
+    const room = getRoom(roomCode);
+    if (!room?.voicePeers?.[socket.id]) return;
+    delete room.voicePeers[socket.id];
+    socket.to(roomCode).emit("voice_peer_left", { socketId: socket.id });
+  });
+
+  socket.on("voice_offer", ({ to, offer }) => {
+    if (!to || !offer) return;
+    io.to(to).emit("voice_offer", { from: socket.id, offer });
+  });
+
+  socket.on("voice_answer", ({ to, answer }) => {
+    if (!to || !answer) return;
+    io.to(to).emit("voice_answer", { from: socket.id, answer });
+  });
+
+  socket.on("voice_ice_candidate", ({ to, candidate }) => {
+    if (!to || !candidate) return;
+    io.to(to).emit("voice_ice_candidate", { from: socket.id, candidate });
+  });
+
+  socket.on("voice_mute_state", ({ roomCode, muted }) => {
+    const room = getRoom(roomCode);
+    if (!room?.voicePeers?.[socket.id]) return;
+    room.voicePeers[socket.id].muted = !!muted;
+    socket.to(roomCode).emit("voice_peer_mute", {
+      socketId: socket.id,
+      playerId: room.voicePeers[socket.id].playerId,
+      muted: !!muted,
+    });
+  });
+
   // ── DISCONNECT ───────────────────────────────────────────────
   socket.on("disconnect", () => {
     console.log("Disconnected:", socket.id);
     rateLimits.delete(socket.id);
     for (const room of Object.values(rooms)) {
+      if (room.voicePeers?.[socket.id]) {
+        delete room.voicePeers[socket.id];
+        io.to(room.code).emit("voice_peer_left", { socketId: socket.id });
+      }
       // Check spectators first — do NOT return early so player check runs too
       if (room.spectators[socket.id]) {
         delete room.spectators[socket.id];
