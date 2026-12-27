@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import socket from "./socket";
+import socket, { SERVER_URL } from "./socket";
 import Home from "./pages/Home";
 import Lobby from "./pages/Lobby";
 import Game from "./pages/Game";
@@ -11,6 +11,12 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [gameStartData, setGameStartData] = useState(null);
   const [gameResult, setGameResult] = useState(null);
+
+  // Pre-warm backend server immediately so Render wakes up before user clicks Play
+  useEffect(() => {
+    fetch(`${SERVER_URL}/health`).catch(() => {});
+    if (!socket.connected) socket.connect();
+  }, []);
 
   // Reconnect on reload if there's a saved room and playerId
   useEffect(() => {

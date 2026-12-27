@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 
-const SERVER_URL =
+export const SERVER_URL =
   import.meta.env.VITE_SERVER_URL ||
   (import.meta.env.DEV
     ? "http://localhost:3001"
@@ -8,11 +8,13 @@ const SERVER_URL =
 
 const socket = io(SERVER_URL, {
   autoConnect: false,
-  // Reconnect up to 10 times with exponential backoff (1s → 5s)
+  // Try WebSocket directly first for faster connection, fall back to polling
+  transports: ["websocket", "polling"],
+  // Fast reconnect with capped backoff (0.5s → 3s)
   reconnection: true,
   reconnectionAttempts: 10,
-  reconnectionDelay: 1000,
-  reconnectionDelayMax: 5000,
+  reconnectionDelay: 500,
+  reconnectionDelayMax: 3000,
   // Connection timeout before giving up on a single attempt
   timeout: 20000,
   // Keep-alive: match server ping settings

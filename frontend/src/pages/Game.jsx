@@ -192,6 +192,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       setChatMessages(prev => [...prev.slice(-99), msg]);
       setChatOpen(prev => { if (!prev) setUnread(true); return prev; });
     });
+    // Request latest game state immediately so screen never hangs on "Loading game..."
+    socket.emit("request_game_state", { roomCode: session.roomCode });
     return () => {
       ["game_state","game_event","hukum_triggered","game_paused",
        "player_disconnected","player_reconnected","game_over","chat_message","lobby_state"]

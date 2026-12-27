@@ -23,6 +23,8 @@ export default function Lobby({ session, onGameStart, onGoHome }) {
     });
     socket.on("game_started", onGameStart);
     socket.on("error", (msg) => setError(typeof msg === "string" ? msg : "Something went wrong"));
+    // Request latest lobby state immediately so screen never hangs on "Connecting..."
+    socket.emit("request_lobby_state", { roomCode: session.roomCode });
     return () => {
       socket.off("lobby_state");
       socket.off("game_started");

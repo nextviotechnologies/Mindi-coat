@@ -530,6 +530,32 @@ io.on("connection", (socket) => {
     playBotTurn(roomCode);
   });
 
+  // ── INSTANT STATE SYNC (prevents stuck loading screen) ───────
+  socket.on("request_lobby_state", ({ roomCode }) => {
+    const room = getRoom(roomCode);
+    if (!room) return;
+    socket.emit("lobby_state", {
+      players: getRoomPlayers(roomCode),
+      phase: room.phase,
+      playerLimit: room.playerLimit,
+      numDecks: room.numDecks,
+      teamA: room.teamA,
+      teamB: room.teamB,
+      chat: room.chat,
+    });
+  });
+
+  socket.on("request_game_state", ({ roomCode }) => {
+    const room = getRoom(roomCode);
+    if (!room || !room.game) return;
+    const player = Object.values(room.players).find(p => p.socketId === socket.id);
+    if (player) {
+      socket.emit("game_state", sanitizeForPlayer(room.game, player.id));
+    } else if (room.spectators[socket.id]) {
+      socket.emit("game_state", sanitizeForSpectator(room.game));
+    }
+  });
+
   // ── PLAY CARD ────────────────────────────────────────────────
   socket.on("play_card", ({ roomCode, card }) => {
     const room = getRoom(roomCode);
