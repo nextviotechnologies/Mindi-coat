@@ -3614,6 +3614,86 @@ select {
   z-index: 2;
 }
 
+.results-layout-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+.results-left-col,
+.results-right-col {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .results-page {
+    padding: 10px 16px;
+  }
+
+  .results-card {
+    max-width: 680px;
+    padding: 14px 18px;
+  }
+
+  .results-layout-grid {
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .results-left-col,
+  .results-right-col {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .results-trophy {
+    font-size: 36px;
+    margin-bottom: 2px;
+  }
+
+  .results-title {
+    font-size: 22px;
+    margin-bottom: 12px;
+  }
+
+  .results-scores {
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  .results-score-row {
+    padding: 8px 12px;
+  }
+
+  .results-team-name,
+  .results-team-stats {
+    font-size: 13px;
+  }
+
+  .results-tens-showcase {
+    margin-bottom: 12px;
+    padding: 8px 10px;
+  }
+
+  .results-tens-row {
+    min-height: 56px;
+    gap: 6px;
+  }
+
+  .results-btns {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .results-primary-btn,
+  .results-secondary-btn {
+    flex: 1;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+}
+
 .results-tens-showcase {
   margin-bottom: 18px;
   padding: 10px 12px;

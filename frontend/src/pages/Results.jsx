@@ -60,61 +60,67 @@ export default function Results({ result, session, onPlayAgain, onGoHome }) {
       )}
 
       <div className="results-card">
-        <div className="results-trophy">{forcedEnd ? "🃏" : "🏆"}</div>
-        <div className="results-title">
-          {forcedEnd ? "Game Ended" : `${winnerName} Wins!`}
-        </div>
-
-        {!forcedEnd && winner && showcaseCards.length > 0 && (
-          <div className={`results-tens-showcase${revealCount >= showcaseCards.length ? " all-revealed" : ""}`}>
-            <div className="results-tens-label">
-              {winnerTens.length > 0 ? "Winning 10s Captured" : "Winning Cards"}
+        <div className="results-layout-grid">
+          <div className="results-left-col">
+            <div className="results-trophy">{forcedEnd ? "🃏" : "🏆"}</div>
+            <div className="results-title">
+              {forcedEnd ? "Game Ended" : `${winnerName} Wins!`}
             </div>
-            <div className="results-tens-row">
-              {showcaseCards.map((card, idx) => (
-                <div
-                  key={card.id || idx}
-                  className={`results-ten-item${idx < revealCount ? " visible" : ""}`}
-                >
-                  <Card card={card} size="sm" isTrump={winnerTens.length > 0} disabled />
-                </div>
-              ))}
+
+            <div className="results-scores">
+              {["A", "B"].map(t => {
+                const tName = t === "A" ? teamNameA : teamNameB;
+                return (
+                  <div key={t} className={`results-score-row${t === winner && !forcedEnd ? " winner" : ""}`}>
+                    <span className={`results-team-name${t === winner && !forcedEnd ? " winner" : ""}`}>
+                      {tName} {t === winner && !forcedEnd ? "🏆" : ""}
+                    </span>
+                    <div className="results-team-stats">
+                      <span>{tens?.[t] ?? 0} 🔟</span>
+                      <span>{tricks?.[t] ?? 0}T</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
-        )}
 
-        <div className="results-scores">
-          {["A", "B"].map(t => {
-            const tName = t === "A" ? teamNameA : teamNameB;
-            return (
-              <div key={t} className={`results-score-row${t === winner && !forcedEnd ? " winner" : ""}`}>
-                <span className={`results-team-name${t === winner && !forcedEnd ? " winner" : ""}`}>
-                  {tName} {t === winner && !forcedEnd ? "🏆" : ""}
-                </span>
-                <div className="results-team-stats">
-                  <span>{tens?.[t] ?? 0} 🔟 tens</span>
-                  <span>{tricks?.[t] ?? 0} tricks</span>
+          <div className="results-right-col">
+            {!forcedEnd && winner && showcaseCards.length > 0 && (
+              <div className={`results-tens-showcase${revealCount >= showcaseCards.length ? " all-revealed" : ""}`}>
+                <div className="results-tens-label">
+                  {winnerTens.length > 0 ? "Winning 10s" : "Winning Cards"}
+                </div>
+                <div className="results-tens-row">
+                  {showcaseCards.map((card, idx) => (
+                    <div
+                      key={card.id || idx}
+                      className={`results-ten-item${idx < revealCount ? " visible" : ""}`}
+                    >
+                      <Card card={card} size="sm" isTrump={winnerTens.length > 0} disabled />
+                    </div>
+                  ))}
                 </div>
               </div>
-            );
-          })}
-        </div>
+            )}
 
-        <div className="results-btns">
-          {session.role !== "spectator" ? (
-            <>
-              <button className="results-primary-btn" onClick={onPlayAgain}>
-                Play Again →
-              </button>
-              <button className="results-secondary-btn" onClick={handleLeaveRoom}>
-                Back to Home
-              </button>
-            </>
-          ) : (
-            <button className="results-secondary-btn" onClick={handleLeaveRoom}>
-              Back to Home
-            </button>
-          )}
+            <div className="results-btns">
+              {session.role !== "spectator" ? (
+                <>
+                  <button className="results-primary-btn" onClick={onPlayAgain}>
+                    Play Again →
+                  </button>
+                  <button className="results-secondary-btn" onClick={handleLeaveRoom}>
+                    Back to Home
+                  </button>
+                </>
+              ) : (
+                <button className="results-secondary-btn" onClick={handleLeaveRoom}>
+                  Back to Home
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
