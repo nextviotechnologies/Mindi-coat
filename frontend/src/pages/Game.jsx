@@ -230,12 +230,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
 
   useEffect(() => {
     speakerMutedRef.current = speakerMuted;
-    if (speakerMuted) stopBgMusic();
-    else startBgMusic();
   }, [speakerMuted]);
 
   useEffect(() => {
-    startBgMusic();
     const onUnlock = () => unlockAudio();
     window.addEventListener("pointerdown", onUnlock, { passive: true });
     return () => {
@@ -504,9 +501,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobile         = vw <= 680;
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
-  // Full, wide oval poker table with seats sitting directly on the wooden rim
+  // Full, wide oval poker table extending closer to hand cards without touching them
   const TABLE_W          = isLandscape ? Math.min(vw * 0.80, 620) : isMobile ? Math.min(vw - 48, 360) : Math.min(vw * 0.78, 860);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.56, 215) : isMobile ? 185 : Math.min(vh * 0.54, 380);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.60, 228) : isMobile ? 195 : Math.min(vh * 0.58, 405);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
   const SEAT_OFF_X       = 0;
