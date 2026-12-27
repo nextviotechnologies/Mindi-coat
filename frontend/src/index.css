@@ -1569,6 +1569,61 @@ select {
   right: max(10px, env(safe-area-inset-right));
 }
 
+.corner-team {
+  position: fixed;
+  top: max(46px, calc(env(safe-area-inset-top) + 38px));
+  z-index: 35;
+  pointer-events: none;
+}
+
+.corner-team-left {
+  left: max(10px, env(safe-area-inset-left));
+}
+
+.corner-team-right {
+  right: max(10px, env(safe-area-inset-right));
+}
+
+.wonpile-compact {
+  padding: 4px 8px;
+  min-width: 82px;
+  border-radius: 10px;
+}
+
+.wonpile-compact .wonpile-header {
+  margin-bottom: 0;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.wonpile-count-pill {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.wonpile-compact .wonpile-tricks-row {
+  margin-top: 4px;
+  gap: 3px;
+}
+
+.wonpile-trick-ten-chip {
+  width: 18px;
+  height: 24px;
+  background: #fffdf8;
+  border: 1px solid #d1d5db;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .floating-event-pill {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
@@ -1620,7 +1675,7 @@ select {
 
 .oval-scene {
   position: absolute;
-  top: 41%;
+  top: 39%;
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 10;
@@ -1832,8 +1887,8 @@ select {
 }
 
 .pseat-avatar {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #275363 0%, #0e242d 100%);
   border: 2px solid rgba(240, 201, 107, 0.55);
@@ -3263,7 +3318,7 @@ select {
 
   .table-scene {
     position: absolute;
-    top: 41%;
+    top: 39%;
     left: 50%;
     transform: translate(-50%, -50%);
   }
@@ -3273,8 +3328,8 @@ select {
   }
 
   .center-turn-medallion {
-    width: 72px;
-    height: 72px;
+    width: 76px;
+    height: 76px;
   }
 
   .medallion-crown {
@@ -3287,9 +3342,9 @@ select {
   }
 
   .pseat-avatar {
-    width: 28px;
-    height: 28px;
-    font-size: 9px;
+    width: 34px;
+    height: 34px;
+    font-size: 10px;
   }
 
   .pseat-name {

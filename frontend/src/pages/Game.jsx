@@ -51,47 +51,30 @@ function sortHand(hand, mode, hukumSuit) {
   return hand;
 }
 
-// ── WON PILE ──────────────────────────────────────────────────
+// ── WON PILE (Only won 10s cards + trick count) ───────────────
 function WonPile({ cards, teamLabel, teamColor, variant, n, prefix }) {
   const cardsPerTrick = n || 4;
   const allCards = cards || [];
-  const tricks = [];
-  for (let i = 0; i < allCards.length; i += cardsPerTrick)
-    tricks.push(allCards.slice(i, i + cardsPerTrick));
-  const totalTens = allCards.filter(c => c.rank === "10").length;
-  const emptyCount = Math.max(0, 5 - tricks.length);
+  const totalTricks = Math.floor(allCards.length / cardsPerTrick);
+  const wonTens = allCards.filter(c => c.rank === "10");
 
   return (
-    <div className={`wonpile wonpile-${variant}`}>
+    <div className={`wonpile wonpile-compact wonpile-${variant}`}>
       <div className="wonpile-header" style={{ color: teamColor }}>
         <span>{teamLabel}</span>
-        <span className="wonpile-score">{prefix}: {totalTens}🔟 · {tricks.length}T</span>
+        <span className="wonpile-count-pill">{totalTricks}T</span>
       </div>
-      <div className="wonpile-tricks-row">
-        {tricks.map((trick, ti) => {
-          const tens = trick.filter(c => c.rank === "10");
-          return (
-            <div key={ti} className="wonpile-trick-slot">
-              <div className="wonpile-trick-back" />
-              {tens.length > 0 && (
-                <div className="wonpile-trick-tens">
-                  {tens.map((card, ki) => (
-                    <div key={ki} className="wonpile-trick-ten"
-                      style={{ marginLeft: ki===0?0:-10, zIndex: ki+1,
-                        color: RED_SUITS.includes(card.suit) ? "#c0392b" : "#111" }}>
-                      <span className="wtt-ten-num">10</span>
-                      <span className="wtt-suit">{card.suit}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+      {wonTens.length > 0 && (
+        <div className="wonpile-tricks-row">
+          {wonTens.map((card, ki) => (
+            <div key={ki} className="wonpile-trick-ten-chip"
+              style={{ color: RED_SUITS.includes(card.suit) ? "#c0392b" : "#111" }}>
+              <span className="wtt-ten-num">10</span>
+              <span className="wtt-suit">{card.suit}</span>
             </div>
-          );
-        })}
-        {Array.from({ length: emptyCount }).map((_, ei) => (
-          <div key={`e-${ei}`} className="wonpile-trick-slot empty-slot" />
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -399,13 +382,13 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const isMobile         = vw <= 680;
   const isMobileDevice   = isCoarse || Math.min(vw, vh) <= 680;
   const mustRotateToPlay = isMobileDevice && vh > vw;
-  // Oval poker table dimensions — big & centered like Image 2
-  const TABLE_W          = isLandscape ? Math.min(vw * 0.64, 460) : isMobile ? Math.min(vw - 80, 340) : Math.min(vw - 200, 680);
-  const TABLE_H          = isLandscape ? Math.min(vh * 0.48, 185) : isMobile ? 165 : Math.min(vh * 0.46, 310);
+  // Larger oval poker table (wider on both sides + taller, keeping bottom cards clear)
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.74, 560) : isMobile ? Math.min(vw - 64, 350) : Math.min(vw - 140, 780);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.50, 195) : isMobile ? 175 : Math.min(vh * 0.50, 340);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
-  const SEAT_OFF_X       = isLandscape ? 42 : isMobile ? 36 : 64;
-  const SEAT_OFF_Y       = isLandscape ? 16 : isMobile ? 28 : 34;
+  const SEAT_OFF_X       = isLandscape ? 40 : isMobile ? 34 : 62;
+  const SEAT_OFF_Y       = isLandscape ? 16 : isMobile ? 26 : 32;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (always sorted By Suit, compact & never cut off at bottom)
@@ -558,6 +541,14 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
           aria-label="Chat">
           💬{unread && <span className="fab-dot" />}
         </button>
+      </div>
+
+      {/* ── TEAM SCORE & WON 10s CHIPS (top-left & top-right corners) ── */}
+      <div className="corner-team corner-team-left">
+        <WonPile cards={wonCards.A} teamLabel="TEAM A" teamColor="var(--blue)" variant="a" prefix="A" n={n} />
+      </div>
+      <div className="corner-team corner-team-right">
+        <WonPile cards={wonCards.B} teamLabel="TEAM B" teamColor="var(--accent)" variant="b" prefix="B" n={n} />
       </div>
 
       {rotateToast && <div className="rotate-toast">📱 {rotateToast}</div>}
