@@ -201,6 +201,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [dealStage, setDealStage]             = useState(null); // "shuffle" | "deal5" | "deal4a" | "deal4b" | null
   const [tenPreview, setTenPreview]           = useState(null); // { cards, winTeam, winnerName, isMyWin }
   const [reactions, setReactions]             = useState([]); // [{ id, emojis }]
+  const [trumpChoosing, setTrumpChoosing]     = useState(null); // { playerId, playerName }
   const chatRef         = useRef();
   const countdownRef    = useRef();
   const gsRef           = useRef(null);
@@ -308,6 +309,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       gsRef.current = s;
       setGs(s);
       setPaused(null);
+      if (s?.hukumRevealed || (s?.currentTrick?.length || 0) === 0) {
+        setTrumpChoosing(null);
+      }
       if (s?.playerNames) {
         setNamesMap(prev => ({ ...prev, ...s.playerNames }));
       }
@@ -388,10 +392,14 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       setTimeout(() => setEvent(null), 2800);
     });
     socket.on("hukum_triggered", ev => {
+      setTrumpChoosing(null);
       if (ev?.playerNames) {
         setNamesMap(prev => ({ ...prev, ...ev.playerNames }));
       }
       showHukumOverlay(ev.hukumCard, ev.nextPlayerName||ev.playerName, ev.hukumSuit);
+    });
+    socket.on("trump_choosing", data => {
+      setTrumpChoosing(data);
     });
     socket.on("lobby_state", data => {
       const b = {};
@@ -425,7 +433,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
     socket.emit("request_game_state", { roomCode: session.roomCode });
     socket.emit("request_lobby_state", { roomCode: session.roomCode });
     return () => {
-      ["game_state","game_event","hukum_triggered","game_paused",
+      ["game_state","game_event","hukum_triggered","trump_choosing","game_paused",
        "player_disconnected","player_reconnected","game_over","chat_message","lobby_state","table_reaction"]
         .forEach(e => socket.off(e));
       clearInterval(countdownRef.current);
@@ -507,6 +515,14 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const SEAT_OFF_X       = 0;
   const SEAT_OFF_Y       = !isLandscape && isMobile ? 4 : 0;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
+
+  const ledSuitNow       = gs.currentTrick?.[0]?.card?.suit;
+  const iMustChooseTrump = isMyTurn && !gs.hukumRevealed && (gs.currentTrick?.length || 0) > 0 && ledSuitNow && !myHand.some(c => c.suit === ledSuitNow);
+  const trumpNoticeText  = iMustChooseTrump
+    ? "⚡ This time to TRUMP! Pick any card to set TRUMP"
+    : trumpChoosing && !gs.hukumRevealed
+      ? `⚡ ${trumpChoosing.playerName} is choosing TRUMP card...`
+      : null;
 
   // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click = play, no slide/scroll)
   const handCardSize = isLandscape ? "xs" : isMobile ? (sortedHand.length > 9 ? "xxs" : "xs") : "md";
@@ -659,8 +675,12 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
 
       {paused && <div className="pause-banner floating-banner">⏸ {paused}</div>}
 
-      {/* Event / Win announcement floating (never shifts table) */}
-      {event && <div className="game-event-pill floating-event-pill">{formatEvent(event)}</div>}
+      {/* Event / Win / Trump-Choosing announcement floating (never shifts table) */}
+      {trumpNoticeText ? (
+        <div className="game-event-pill floating-event-pill trump-choosing-pill">{trumpNoticeText}</div>
+      ) : event ? (
+        <div className="game-event-pill floating-event-pill">{formatEvent(event)}</div>
+      ) : null}
 
       {/* ── GAME BODY ── */}
       <div className="game-body">

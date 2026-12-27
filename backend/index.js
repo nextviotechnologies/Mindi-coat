@@ -252,7 +252,24 @@ function scheduleTurnTimer(roomCode) {
     return;
   }
 
-  room.turnDeadline = Date.now() + TURN_TIMEOUT_MS;
+  // Check if this player is about to choose TRUMP (no led suit & trump not yet set)
+  const currentHand = room.game.hands[currentTurn] || [];
+  const ledSuit = room.game.currentTrick?.[0]?.card?.suit;
+  const isChoosingTrump =
+    !room.game.hukumRevealed &&
+    room.game.currentTrick?.length > 0 &&
+    ledSuit &&
+    !currentHand.some(c => c.suit === ledSuit);
+
+  if (isChoosingTrump) {
+    io.to(roomCode).emit("trump_choosing", {
+      playerId: currentTurn,
+      playerName: player.name,
+    });
+  }
+
+  const timeoutMs = isChoosingTrump ? 20000 : TURN_TIMEOUT_MS;
+  room.turnDeadline = Date.now() + timeoutMs;
   room.turnTimer = setTimeout(() => {
     const freshRoom = getRoom(roomCode);
     if (!freshRoom || !freshRoom.game || freshRoom.phase !== "playing") return;
@@ -273,7 +290,7 @@ function scheduleTurnTimer(roomCode) {
       : hand[0];
 
     executeCardPlay(roomCode, currentTurn, cardToPlay, player.name);
-  }, TURN_TIMEOUT_MS);
+  }, timeoutMs);
 }
 
 function playBotTurn(roomCode) {

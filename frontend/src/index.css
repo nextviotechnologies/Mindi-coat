@@ -1635,6 +1635,13 @@ select {
   white-space: nowrap;
 }
 
+.trump-choosing-pill {
+  border-color: #4ade80;
+  background: rgba(6, 38, 22, 0.94);
+  color: #bbf7d0;
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.45);
+}
+
 .floating-banner {
   position: fixed;
   top: max(42px, calc(env(safe-area-inset-top) + 34px));
