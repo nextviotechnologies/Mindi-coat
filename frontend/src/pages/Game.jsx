@@ -497,19 +497,19 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const myIdx            = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
   const isLandscape      = vh <= 520 && vw > vh;
   const isSmall          = vw <= 400;
-  const isMobile         = vw <= 680;
-  const isMobilePortrait = isMobile && !isLandscape;
-  // Mobile portrait uses dedicated vertical table; Laptop/Desktop stays wide horizontal oval
-  const TABLE_W          = isMobilePortrait ? Math.min(vw - 64, 290) : isLandscape ? Math.min(vw * 0.78, 600) : Math.min(vw * 0.78, 860);
-  const TABLE_H          = isMobilePortrait ? Math.min(vh * 0.50, 390) : isLandscape ? Math.min(vh * 0.45, 168) : Math.min(vh * 0.52, 365);
+  const isMobile         = isCoarse || vw <= 680 || isLandscape;
+  const useMobileTable   = isMobile;
+  // Mobile uses the rotated horizontal luxury table; Laptop/Desktop keeps the classic emerald oval
+  const TABLE_W          = isLandscape ? Math.min(vw * 0.78, 600) : isMobile ? Math.min(vw - 36, 355) : Math.min(vw * 0.78, 860);
+  const TABLE_H          = isLandscape ? Math.min(vh * 0.45, 168) : isMobile ? 195 : Math.min(vh * 0.52, 365);
   const TABLE_RX         = TABLE_W / 2;
   const TABLE_RY         = TABLE_H / 2;
-  const SEAT_OFF_X       = isMobilePortrait ? 12 : 0;
-  const SEAT_OFF_Y       = isMobilePortrait ? 6 : 0;
+  const SEAT_OFF_X       = 0;
+  const SEAT_OFF_Y       = !isLandscape && isMobile ? 4 : 0;
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click = play, no slide/scroll)
-  const handCardSize = isMobilePortrait ? (sortedHand.length > 9 ? "xxs" : "xs") : isLandscape ? "xs" : "md";
+  const handCardSize = isLandscape ? "xs" : isMobile ? (sortedHand.length > 9 ? "xxs" : "xs") : "md";
   const handUI = !isSpectator && (
     <div className="hand-dock-inner">
       <div className="hand-cards-row">
@@ -669,10 +669,10 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         <div className="game-center-col">
 
           {/* Oval Poker Table Scene */}
-          <div className={`table-scene oval-scene${isMobilePortrait ? " mobile-vertical-scene" : ""}`}
+          <div className={`table-scene oval-scene${useMobileTable ? " mobile-horizontal-scene" : ""}`}
             style={{ width: TABLE_W + SEAT_OFF_X * 2, height: TABLE_H + SEAT_OFF_Y * 2 }}>
-            {/* Felt oval (vertical luxury table image on mobile portrait; wide felt oval on desktop) */}
-            <div className={`felt-circle felt-oval${isMobilePortrait ? " mobile-vertical-felt" : ""}`}
+            {/* Felt oval (rotated horizontal luxury table on mobile; wide felt oval on laptop/desktop) */}
+            <div className={`felt-circle felt-oval${useMobileTable ? " mobile-horizontal-felt" : ""}`}
               style={{
                 width: TABLE_W,
                 height: TABLE_H,
@@ -681,9 +681,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 left: "50%",
                 transform: "translate(-50%,-50%)",
                 borderRadius: "999px",
-                ...(isMobilePortrait ? { backgroundImage: `url(${mobileTableImg})` } : {}),
+                ...(useMobileTable ? { backgroundImage: `url(${mobileTableImg})` } : {}),
               }}>
-              {!isMobilePortrait && (
+              {!useMobileTable && (
                 <>
                   {/* Inner ornate gold border */}
                   <div className="felt-inner-trim" aria-hidden="true" />

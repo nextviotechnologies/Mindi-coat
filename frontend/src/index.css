@@ -3404,17 +3404,17 @@ select {
   }
 }
 
-@media (max-width: 680px) and (orientation: portrait) {
-  .oval-scene.mobile-vertical-scene {
-    top: 39%;
-  }
+.felt-circle.mobile-horizontal-felt {
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: none;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8);
+}
 
-  .felt-circle.mobile-vertical-felt {
-    background-size: 100% 100%;
-    background-position: center;
-    background-repeat: no-repeat;
-    border: none;
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8);
+@media (max-width: 680px) and (orientation: portrait) {
+  .oval-scene.mobile-horizontal-scene {
+    top: 40%;
   }
 
   .team-chip-my-left {
