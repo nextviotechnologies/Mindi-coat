@@ -507,7 +507,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const angleFor         = seqIdx => ((seqIdx - myIdx + n) % n) * (360 / n);
 
   // Hand UI (always sorted By Suit, 1st click = yellow highlight, 2nd click = play, no slide/scroll)
-  const handCardSize = isLandscape ? (sortedHand.length > 9 ? "xxs" : "xs") : "md";
+  const handCardSize = isLandscape ? "xs" : "md";
   const handUI = !isSpectator && (
     <div className="hand-dock-inner">
       <div className="hand-cards-row">
