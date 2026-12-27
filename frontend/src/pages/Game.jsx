@@ -491,6 +491,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const wonCards        = gs.wonCards || { A:[], B:[] };
   const teamNameA       = gs.teamNames?.A || "Team A";
   const teamNameB       = gs.teamNames?.B || "Team B";
+  const myTeam          = gs.teamB?.includes(session.playerId) ? "B" : "A";
+  const oppTeam         = myTeam === "A" ? "B" : "A";
 
   const myIdx            = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
   const isLandscape      = vh <= 520 && vw > vh;
@@ -631,10 +633,26 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
         </button>
       </div>
 
-      {/* ── TEAM SCORE & WON 10s CHIPS (bottom-right corner) ── */}
-      <div className="bottom-teams-corner">
-        <WonPile cards={wonCards.A} teamLabel={teamNameA} teamColor="var(--blue)" variant="a" prefix="A" n={n} />
-        <WonPile cards={wonCards.B} teamLabel={teamNameB} teamColor="var(--accent)" variant="b" prefix="B" n={n} />
+      {/* ── MY TEAM (left near me) & OPPONENT TEAM (right side near opponent) ── */}
+      <div className="team-chip-my-left">
+        <WonPile
+          cards={wonCards[myTeam]}
+          teamLabel={myTeam === "A" ? teamNameA : teamNameB}
+          teamColor={myTeam === "A" ? "var(--blue)" : "var(--accent)"}
+          variant={myTeam.toLowerCase()}
+          prefix={myTeam}
+          n={n}
+        />
+      </div>
+      <div className="team-chip-opp-right">
+        <WonPile
+          cards={wonCards[oppTeam]}
+          teamLabel={oppTeam === "A" ? teamNameA : teamNameB}
+          teamColor={oppTeam === "A" ? "var(--blue)" : "var(--accent)"}
+          variant={oppTeam.toLowerCase()}
+          prefix={oppTeam}
+          n={n}
+        />
       </div>
 
       {rotateToast && <div className="rotate-toast">📱 {rotateToast}</div>}
