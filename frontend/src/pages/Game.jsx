@@ -196,6 +196,11 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const [vw, setVw]                         = useState(() => typeof window !== "undefined" ? window.innerWidth : 1024);
   const [vh, setVh]                         = useState(() => typeof window !== "undefined" ? window.innerHeight : 768);
   const [isCoarse, setIsCoarse]             = useState(() => typeof window !== "undefined" ? Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) : false);
+  const isLandscape      = vh <= 520 && vw > vh;
+  const isSmall          = vw <= 400;
+  const isMobile         = isCoarse || vw <= 680 || isLandscape;
+  const mustRotateToPlay = isMobile && vh > vw;
+  const useMobileTable   = isMobile;
   const [rotateToast, setRotateToast]       = useState(null);
   const [turnSecondsLeft, setTurnSecondsLeft] = useState(null);
   const [dealStage, setDealStage]             = useState(null); // "shuffle" | "deal5" | "deal4a" | "deal4b" | null
@@ -305,6 +310,55 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   }, [playerNames]);
 
   useEffect(() => {
+    socket.emit("player_orientation", {
+      roomCode: session.roomCode,
+      ready: !mustRotateToPlay,
+    });
+  }, [mustRotateToPlay, session.roomCode]);
+
+  useEffect(() => {
+    if (!gs) return;
+    if (mustRotateToPlay || gs.waitingForRotation) return;
+    if (
+      !shuffleShownRef.current &&
+      (gs.wonCards?.A?.length || 0) === 0 &&
+      (gs.wonCards?.B?.length || 0) === 0 &&
+      (gs.currentTrick?.length || 0) === 0
+    ) {
+      shuffleShownRef.current = true;
+      setDealStage("shuffle");
+      if (!speakerMutedRef.current) playShuffleSound();
+
+      const playWaveTicks = (count, gapMs) => {
+        for (let i = 0; i < count; i++) {
+          dealTimersRef.current.push(setTimeout(() => {
+            if (!speakerMutedRef.current) playDealTickSound();
+          }, i * gapMs));
+        }
+      };
+
+      dealTimersRef.current.push(setTimeout(() => {
+        setDealStage("deal5");
+        playWaveTicks(4, 180);
+      }, 1200));
+
+      dealTimersRef.current.push(setTimeout(() => {
+        setDealStage("deal4a");
+        playWaveTicks(4, 180);
+      }, 2150));
+
+      dealTimersRef.current.push(setTimeout(() => {
+        setDealStage("deal4b");
+        playWaveTicks(4, 180);
+      }, 3100));
+
+      dealTimersRef.current.push(setTimeout(() => {
+        setDealStage(null);
+      }, 4000));
+    }
+  }, [gs, mustRotateToPlay]);
+
+  useEffect(() => {
     socket.on("game_state", s => {
       gsRef.current = s;
       setGs(s);
@@ -315,44 +369,9 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       if (s?.playerNames) {
         setNamesMap(prev => ({ ...prev, ...s.playerNames }));
       }
-      if (
-        !shuffleShownRef.current &&
-        s &&
-        (s.wonCards?.A?.length || 0) === 0 &&
-        (s.wonCards?.B?.length || 0) === 0 &&
-        (s.currentTrick?.length || 0) === 0
-      ) {
-        shuffleShownRef.current = true;
-        setDealStage("shuffle");
-        if (!speakerMutedRef.current) playShuffleSound();
-
-        const playWaveTicks = (count, gapMs) => {
-          for (let i = 0; i < count; i++) {
-            dealTimersRef.current.push(setTimeout(() => {
-              if (!speakerMutedRef.current) playDealTickSound();
-            }, i * gapMs));
-          }
-        };
-
-        dealTimersRef.current.push(setTimeout(() => {
-          setDealStage("deal5");
-          playWaveTicks(4, 180);
-        }, 1200));
-
-        dealTimersRef.current.push(setTimeout(() => {
-          setDealStage("deal4a");
-          playWaveTicks(4, 180);
-        }, 2150));
-
-        dealTimersRef.current.push(setTimeout(() => {
-          setDealStage("deal4b");
-          playWaveTicks(4, 180);
-        }, 3100));
-
-        dealTimersRef.current.push(setTimeout(() => {
-          setDealStage(null);
-        }, 4000));
-      }
+    });
+    socket.on("all_players_rotated", () => {
+      setGs(prev => prev ? { ...prev, waitingForRotation: false } : prev);
     });
     socket.on("game_event", ev => {
       setEvent(ev);
@@ -433,7 +452,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
     socket.emit("request_game_state", { roomCode: session.roomCode });
     socket.emit("request_lobby_state", { roomCode: session.roomCode });
     return () => {
-      ["game_state","game_event","hukum_triggered","trump_choosing","game_paused",
+      ["game_state","game_event","hukum_triggered","trump_choosing","all_players_rotated","game_paused",
        "player_disconnected","player_reconnected","game_over","chat_message","lobby_state","table_reaction"]
         .forEach(e => socket.off(e));
       clearInterval(countdownRef.current);
@@ -503,10 +522,6 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
   const oppTeam         = myTeam === "A" ? "B" : "A";
 
   const myIdx            = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
-  const isLandscape      = vh <= 520 && vw > vh;
-  const isSmall          = vw <= 400;
-  const isMobile         = isCoarse || vw <= 680 || isLandscape;
-  const useMobileTable   = isMobile;
   // Mobile uses the rotated horizontal luxury table; Laptop/Desktop keeps the classic emerald oval
   const TABLE_W          = isLandscape ? Math.min(vw * 0.78, 600) : isMobile ? Math.min(vw - 36, 355) : Math.min(vw * 0.78, 860);
   const TABLE_H          = isLandscape ? Math.min(vh * 0.45, 168) : isMobile ? 195 : Math.min(vh * 0.52, 365);
@@ -724,7 +739,11 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 </>
               )}
               <div className="trick-center">
-                {dealStage ? (
+                {gs.waitingForRotation ? (
+                  <div className="shuffle-anim-box">
+                    <div className="shuffle-label">📱 Waiting for players to rotate screen...</div>
+                  </div>
+                ) : dealStage ? (
                   <div className="shuffle-anim-box">
                     <div className="shuffle-cards-stack">
                       <div className="shuffle-card sc-1" />
@@ -845,6 +864,22 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
       </div>
 
       {voiceError && <div className="rotate-toast">🎙️ {voiceError}</div>}
+
+      {/* ── MOBILE PORTRAIT ROTATION GATE (game & shuffle start only after rotating) ── */}
+      {mustRotateToPlay && (
+        <div className="rotate-required-overlay">
+          <div className="rotate-required-card">
+            <div className="rotate-required-icon">📱 ↻</div>
+            <div className="rotate-required-title">Rotate Your Phone</div>
+            <p className="rotate-required-sub">
+              Please rotate your mobile to <strong>Landscape</strong> mode to start &amp; play!
+            </p>
+            <button className="rotate-required-btn" onClick={handleToggleRotate}>
+              ↻ Rotate to Landscape
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── 2-SECOND MINDI (10) CAPTURE PREVIEW OVERLAY ── */}
       {tenPreview && (

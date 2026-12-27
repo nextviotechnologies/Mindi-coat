@@ -95,6 +95,34 @@ function getTeamNames(room) {
   };
 }
 
+function beginDealAndTimers(roomCode) {
+  const room = getRoom(roomCode);
+  if (!room || !room.game || room.phase !== "playing" || room.dealStarted) return;
+  room.dealStarted = true;
+  room.waitingForRotation = false;
+  if (room.rotationWaitTimer) {
+    clearTimeout(room.rotationWaitTimer);
+    room.rotationWaitTimer = null;
+  }
+
+  io.to(roomCode).emit("all_players_rotated");
+  broadcastGameState(roomCode);
+
+  // Give clients 4s for shuffle + 5-4-4 dealing animation before starting the first turn timer
+  room.turnDeadline = null;
+  setTimeout(() => {
+    const fresh = getRoom(roomCode);
+    if (!fresh || !fresh.game || fresh.phase !== "playing") return;
+    scheduleTurnTimer(roomCode);
+    broadcastGameState(roomCode);
+  }, DEAL_ANIMATION_MS);
+}
+
+function areAllHumansRotated(room) {
+  if (!room) return true;
+  return Object.values(room.players).every(p => p.isBot || !p.connected || p.orientationReady !== false);
+}
+
 function broadcastGameState(roomCode) {
   const room = getRoom(roomCode);
   if (!room || !room.game) return;
@@ -103,6 +131,7 @@ function broadcastGameState(roomCode) {
   const overrideTrick = room.displayTrick || null;
   const playerNames = getPlayerNamesMap(room);
   const teamNames = getTeamNames(room);
+  const waitingForRotation = Boolean(room.waitingForRotation);
 
   Object.values(room.players).forEach(p => {
     if (p.socketId) {
@@ -113,6 +142,7 @@ function broadcastGameState(roomCode) {
         turnDeadline,
         playerNames,
         teamNames,
+        waitingForRotation,
       });
     }
   });
@@ -125,6 +155,7 @@ function broadcastGameState(roomCode) {
       turnDeadline,
       playerNames,
       teamNames,
+      waitingForRotation,
     });
   });
 }
@@ -677,6 +708,9 @@ io.on("connection", (socket) => {
 
     room.game = initGame(room.teamA, room.teamB, room.numDecks);
     room.phase = "playing";
+    room.dealStarted = false;
+    room.waitingForRotation = false;
+    room.turnDeadline = null;
 
     broadcastLobby(roomCode);
 
@@ -688,18 +722,36 @@ io.on("connection", (socket) => {
       removedCards: room.game.removedCards,
     });
 
+    // Brief 900ms grace window so mobile clients report orientation; if any mobile is in portrait, wait up to 20s before starting shuffle/deal
     broadcastGameState(roomCode);
-
-    // Give clients 4s for shuffle + 5-4-4 dealing animation before starting the first 7s turn timer
-    room.turnDeadline = null;
-    setTimeout(() => {
+    room.rotationWaitTimer = setTimeout(() => {
       const fresh = getRoom(roomCode);
-      if (!fresh || !fresh.game || fresh.phase !== "playing") return;
-      scheduleTurnTimer(roomCode);
-      broadcastGameState(roomCode);
-    }, DEAL_ANIMATION_MS);
+      if (!fresh || !fresh.game || fresh.phase !== "playing" || fresh.dealStarted) return;
+      if (areAllHumansRotated(fresh)) {
+        beginDealAndTimers(roomCode);
+      } else {
+        fresh.waitingForRotation = true;
+        broadcastGameState(roomCode);
+        fresh.rotationWaitTimer = setTimeout(() => {
+          beginDealAndTimers(roomCode);
+        }, 20000);
+      }
+    }, 900);
     return true;
   }
+
+  // ── PLAYER ORIENTATION READY (for mobile landscape sync) ───────
+  socket.on("player_orientation", ({ roomCode, ready }) => {
+    const room = getRoom(roomCode);
+    if (!room) return;
+    const player = Object.values(room.players).find(p => p.socketId === socket.id);
+    if (!player) return;
+    player.orientationReady = Boolean(ready);
+
+    if (room.phase === "playing" && !room.dealStarted && room.waitingForRotation && areAllHumansRotated(room)) {
+      beginDealAndTimers(roomCode);
+    }
+  });
 
   // ── START GAME ───────────────────────────────────────────────
   socket.on("start_game", ({ roomCode }) => {
