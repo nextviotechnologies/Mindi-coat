@@ -2,7 +2,9 @@ import { io } from "socket.io-client";
 
 const SERVER_URL =
   import.meta.env.VITE_SERVER_URL ||
-  (import.meta.env.DEV ? "http://localhost:3001" : window.location.origin);
+  (import.meta.env.DEV
+    ? "http://localhost:3001"
+    : "https://mindi-coat-1.onrender.com");
 
 const socket = io(SERVER_URL, {
   autoConnect: false,
