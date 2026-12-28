@@ -587,8 +587,8 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
 
   const myIdx = isSpectator ? 0 : Math.max(0, sequence.indexOf(session.playerId));
   // Mobile uses the rotated horizontal luxury table; Laptop/Desktop keeps the classic emerald oval
-  const TABLE_W = isLandscape ? Math.min(vw * 0.78, 600) : isMobile ? Math.min(vw - 36, 355) : Math.min(vw * 0.78, 860);
-  const TABLE_H = isLandscape ? Math.min(vh * 0.45, 168) : isMobile ? 195 : Math.min(vh * 0.52, 365);
+  const TABLE_W = isLandscape ? Math.round(vw * 0.74) : isMobile ? Math.min(vw - 36, 355) : Math.min(vw * 0.78, 860);
+  const TABLE_H = isLandscape ? Math.round(vh * 0.62) : isMobile ? 195 : Math.min(vh * 0.52, 365);
   const TABLE_RX = TABLE_W / 2;
   const TABLE_RY = TABLE_H / 2;
   const SEAT_OFF_X = 0;
@@ -793,7 +793,7 @@ export default function Game({ session, playerNames, initialBotIds = [], onGameO
                 top: "50%",
                 left: "50%",
                 transform: "translate(-50%,-50%)",
-                borderRadius: "999px",
+                borderRadius: "9999px",
                 ...(useMobileTable ? { backgroundImage: `url(${mobileTableImg})` } : {}),
               }}>
               {!useMobileTable && (

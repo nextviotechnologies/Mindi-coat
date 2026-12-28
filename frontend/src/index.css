@@ -1346,7 +1346,9 @@ select {
 
 /* ── PAGE SHELL ─────────────────────────────────────────────── */
 .game-page {
+  width: 100vw;
   height: 100dvh;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   background: var(--bg-gradient);
@@ -3333,11 +3335,27 @@ select {
     height: 18px;
   }
 
-  .table-scene {
+  .game-page {
+    width: 100vw;
+    height: 100dvh;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .table-scene,
+  .oval-scene.mobile-horizontal-scene {
     position: absolute;
-    top: 36%;
+    top: 44%;
     left: 50%;
     transform: translate(-50%, -50%);
+    box-sizing: border-box;
+  }
+
+  .felt-circle.mobile-horizontal-felt {
+    width: 74vw !important;
+    height: 62vh !important;
+    border-radius: 9999px !important;
+    box-sizing: border-box;
   }
 
   .felt-circle {
